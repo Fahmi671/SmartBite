@@ -206,21 +206,21 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                            <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td style="font-weight: 600;">Add Fried Egg</td>
                                 <td><span class="badge badge-neutral">Add-on</span></td>
                                 <td style="text-align: right; color: #166534; font-weight: 500;">+RM 1.50</td>
                                 <td>Egg</td>
                                 <td style="text-align: right;"><span class="badge badge-negative">-1 unit</span></td>
                             </tr>
-                            <tr style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                            <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td style="font-weight: 600;">No Vegetables</td>
                                 <td><span class="badge badge-neutral">Removal</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">RM 0.00</td>
                                 <td>Mixed Veg</td>
                                 <td style="text-align: right;"><span class="badge badge-positive">+20 g</span></td>
                             </tr>
-                            <tr style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                            <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td style="font-weight: 600;">Extra Chicken</td>
                                 <td><span class="badge badge-neutral">Add-on</span></td>
                                 <td style="text-align: right; color: #166534; font-weight: 500;">+RM 3.00</td>

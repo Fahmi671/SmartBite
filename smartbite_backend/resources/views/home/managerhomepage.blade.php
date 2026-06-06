@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -14,7 +14,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom CSS -->
-            <style>
+    <!-- Tailwind CSS for Receipt Modal styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
         /* Base Styles */
         :root {
             --primary-yellow: #FFD500;
@@ -270,12 +272,13 @@
                     <option value="sales">Sales and Revenue</option>
                     <option value="waste">Waste Analysis</option>
                     <option value="trend">Order Trends</option>
+                    <option value="history">Order History Log</option>
                 </select>
                 
                 <select class="filter-select" id="waiterSelector">
                     <option>All Waiter</option>
-                    <option>John Doe</option>
-                    <option>Jane Smith</option>
+                    <option>Ali</option>
+                    <option>Aminah</option>
                 </select>
                 
                 <select class="filter-select" id="viewSelector">
@@ -452,11 +455,147 @@
                 </div>
             </div>
 
+            <!-- CATEGORY: Order History -->
+            <div id="category-history" class="category-section" style="display: none;">
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h3 class="card-title" style="margin-bottom: 0;">Full Order Data</h3>
+                    </div>
+                    <div style="border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;">
+                    <table class="data-table" style="margin-top: 0;">
+                        <thead style="background-color: #f8fafc;">
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Date/Time</th>
+                                <th>Waiter</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                                <td style="font-weight: 600;">#ORD-001</td>
+                                <td>Jun 06, 12:30 PM</td>
+                                <td>Ali</td>
+                                <td>2x Nasi Goreng, 1x Tea O</td>
+                                <td>RM25.00</td>
+                                <td><span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;">Completed</span></td>
+                                <td><a href="#" onclick="showReceipt('#ORD-001', 'Jun 06, 12:30 PM', 'Ali', 'Completed', [{name: 'Nasi Goreng', qty: 2, price: 10.00}, {name: 'Tea O', qty: 1, price: 5.00}], 25.00)" style="color: #f97316; font-weight: 600; text-decoration: none;">Receipt</a></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                                <td style="font-weight: 600;">#ORD-002</td>
+                                <td>Jun 06, 01:15 PM</td>
+                                <td>Aminah</td>
+                                <td>1x Bihun Sup</td>
+                                <td>RM10.00</td>
+                                <td><span style="background-color: #dcfce7; color: #166534; padding: 4px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;">Completed</span></td>
+                                <td><a href="#" onclick="showReceipt('#ORD-002', 'Jun 06, 01:15 PM', 'Aminah', 'Completed', [{name: 'Bihun Sup', qty: 1, price: 10.00}], 10.00)" style="color: #f97316; font-weight: 600; text-decoration: none;">Receipt</a></td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                                <td style="font-weight: 600;">#ORD-003</td>
+                                <td>Jun 06, 02:00 PM</td>
+                                <td>Abu</td>
+                                <td>3x Nasi Lemak</td>
+                                <td>RM45.00</td>
+                                <td><span style="background-color: #fef9c3; color: #854d0e; padding: 4px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;">Preparing</span></td>
+                                <td><a href="#" onclick="showReceipt('#ORD-003', 'Jun 06, 02:00 PM', 'Abu', 'Preparing', [{name: 'Nasi Lemak', qty: 3, price: 15.00}], 45.00)" style="color: #f97316; font-weight: 600; text-decoration: none;">Receipt</a></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                </div>
+            </div>
+
         </main>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div id="receiptModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center" style="display: none;">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden relative">
+            <button onclick="closeReceipt()" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="p-8 pb-4 border-b border-gray-200 text-center">
+                <img src="{{ asset('images/smartbite_logo.png') }}" alt="SmartBite Logo" class="h-12 mx-auto mb-2 object-contain">
+                <h2 class="text-lg font-bold text-gray-800 uppercase tracking-widest">Receipt</h2>
+                <p class="text-sm text-gray-500 mt-1" id="receiptOrderId">#ORD-000</p>
+                <p class="text-xs text-gray-400" id="receiptDateTime">Date, Time</p>
+            </div>
+            <div class="p-8 pt-4 bg-gray-50">
+                <div class="flex justify-between text-sm text-gray-600 mb-6 pb-4 border-b border-dashed border-gray-300">
+                    <span>Waiter: <strong id="receiptWaiter" class="text-gray-800">Name</strong></span>
+                    <span>Status: <strong id="receiptStatus" class="text-green-600">Completed</strong></span>
+                </div>
+                <div class="mb-6" id="receiptItems">
+                    <!-- Items injected here -->
+                </div>
+                <div class="border-t border-gray-300 pt-4 space-y-2 text-sm text-gray-600">
+                    <div class="flex justify-between">
+                        <span>Subtotal</span>
+                        <span id="receiptSubtotal">RM0.00</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>SST (6%)</span>
+                        <span id="receiptTax">RM0.00</span>
+                    </div>
+                    <div class="flex justify-between text-lg font-bold text-gray-800 pt-2 border-t border-dashed border-gray-300">
+                        <span>Total</span>
+                        <span id="receiptTotal">RM0.00</span>
+                    </div>
+                </div>
+                <div class="mt-8 text-center text-xs text-gray-400 uppercase tracking-wide">
+                    Thank you for dining with SmartBite
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Sidebar Toggle Logic -->
     <script>
+        function showReceipt(orderId, dateTime, waiter, status, items, total) {
+            document.getElementById('receiptModal').style.display = 'flex';
+            document.getElementById('receiptOrderId').textContent = orderId;
+            document.getElementById('receiptDateTime').textContent = dateTime;
+            document.getElementById('receiptWaiter').textContent = waiter;
+            document.getElementById('receiptStatus').textContent = status;
+            
+            if (status === 'Completed') {
+                document.getElementById('receiptStatus').className = 'text-green-600';
+            } else {
+                document.getElementById('receiptStatus').className = 'text-yellow-600';
+            }
+
+            let itemsHtml = '';
+            let subtotal = 0;
+            items.forEach(item => {
+                let itemTotal = item.qty * item.price;
+                subtotal += itemTotal;
+                itemsHtml += `
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="flex gap-2 text-sm text-gray-800">
+                            <span class="font-medium">${item.qty}x</span>
+                            <span>${item.name}</span>
+                        </div>
+                        <span class="text-sm text-gray-600">RM${itemTotal.toFixed(2)}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('receiptItems').innerHTML = itemsHtml;
+            
+            let tax = subtotal * 0.06;
+            document.getElementById('receiptSubtotal').textContent = 'RM' + subtotal.toFixed(2);
+            document.getElementById('receiptTax').textContent = 'RM' + tax.toFixed(2);
+            document.getElementById('receiptTotal').textContent = 'RM' + (subtotal + tax).toFixed(2); // Approximated for display
+            // Override with exact total if needed, but for dummy just use param:
+            document.getElementById('receiptTotal').textContent = 'RM' + total.toFixed(2);
+        }
+
+        function closeReceipt() {
+            document.getElementById('receiptModal').style.display = 'none';
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
             const sidebarToggle = document.getElementById('sidebarToggle');
             const sidebar = document.getElementById('sidebar');
@@ -476,7 +615,8 @@
             const categories = {
                 'sales': document.getElementById('category-sales'),
                 'waste': document.getElementById('category-waste'),
-                'trend': document.getElementById('category-trend')
+                'trend': document.getElementById('category-trend'),
+                'history': document.getElementById('category-history')
             };
 
             categorySelector.addEventListener('change', (e) => {
@@ -502,6 +642,10 @@
                 } else if (selectedCat === 'trend') {
                     subViewSelector.style.display = 'none';
                     waiterSelector.style.display = 'none';
+                    dateRangeSelector.style.display = 'flex';
+                } else if (selectedCat === 'history') {
+                    subViewSelector.style.display = 'none';
+                    waiterSelector.style.display = 'inline-block';
                     dateRangeSelector.style.display = 'flex';
                 }
             });

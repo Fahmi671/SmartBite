@@ -3,6 +3,10 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
+    return view('auth.login');
+});
+
+Route::get('/dashboard', function () {
     return view('home.managerhomepage');
 });
 
@@ -22,12 +26,20 @@ Route::get('/menu/viewmenuitem', function () {
     return view('menu.viewmenuitem');
 });
 
+Route::get('/menu/editmenuitem', function () {
+    return view('menu.editmenuitem');
+});
+
 Route::get('/menu/listmodifiers', function () {
     return view('menu.listmodifiers');
 });
 
 Route::get('/menu/addmodifier', function () {
     return view('menu.addmodifier');
+});
+
+Route::get('/menu/editmodifier', function () {
+    return view('menu.editmodifier');
 });
 
 Route::get('/staff/listofstaffaccount', function () {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'screens/homescreen.dart';
+import 'screens/login_screen.dart';
 
 void main() {
   runApp(const SmartBiteWaiterApp());
@@ -66,7 +66,7 @@ class SmartBiteWaiterApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const HomeScreen(),
+      home: const LoginScreen(),
     );
   }
 }

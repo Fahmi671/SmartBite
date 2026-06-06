@@ -67,11 +67,23 @@
         .recipe-table th { text-align: left; padding: 12px 0; font-size: 0.9rem; font-weight: 600; border-bottom: 2px solid var(--border-light); color: #000; }
         .recipe-table td { padding: 12px 0; font-size: 0.9rem; border-bottom: 1px solid var(--border-light); }
         
-        .inline-select { width: 80%; border: none; border-bottom: 1px solid var(--text-main); padding: 4px 0; outline: none; background: transparent; font-family: 'Inter', sans-serif; appearance: none; background: url('data:image/svg+xml;utf8,<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"6 9 12 15 18 9\"></polyline></svg>') no-repeat right center; }
+        .form-input, .form-select {
+            width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; 
+            outline: none; font-family: 'Inter', sans-serif; font-size: 0.9rem;
+        }
+        .form-input:focus, .form-select:focus { border-color: #94a3b8; }
+        
+        .add-row td { padding: 16px 8px !important; border-bottom: none; background-color: #f8fafc; border-top: 2px dashed var(--border-light); }
+        .add-row:first-child td { border-top: none; }
+        
+        .btn-icon {
+            background-color: var(--primary-yellow); color: #2D3748; border: none; border-radius: 6px;
+            padding: 8px 16px; font-weight: 600; cursor: pointer; font-size: 0.9rem;
+            display: inline-flex; align-items: center; gap: 6px; transition: background-color 0.2s;
+        }
+        .btn-icon:hover { background-color: #e6c000; }
 
         .btn { padding: 8px 24px; border-radius: 4px; font-weight: 600; border: none; cursor: pointer; font-size: 0.9rem; text-decoration: none; display: inline-block; }
-        .btn-add { background-color: #d9f99d; color: #166534; padding: 8px 16px; float: right; margin-bottom: 32px; }
-        .btn-add:hover { background-color: #bef264; }
         .btn-cancel { background-color: #e2e8f0; color: var(--text-main); }
         .btn-cancel:hover { background-color: #cbd5e1; }
         .btn-save { background-color: #556b2f; color: white; }
@@ -161,28 +173,30 @@
                             <td>Ayam</td>
                             <td>30g</td>
                         </tr>
-                        <tr>
-                            <td>
-                                <select class="inline-select">
-                                    <option></option>
+                        <!-- Improved Add Ingredient Row -->
+                        <tr class="add-row">
+                            <td style="padding-right: 12px !important;">
+                                <select class="form-select">
+                                    <option value="" disabled selected>Select ingredient...</option>
                                     <option>Telur</option>
+                                    <option>Cili Padi</option>
+                                    <option>Kicap Manis</option>
                                 </select>
                             </td>
                             <td>
-                                <select class="inline-select">
-                                    <option></option>
-                                    <option>1 biji</option>
-                                </select>
+                                <div style="display: flex; gap: 8px;">
+                                    <input type="text" class="form-input" placeholder="Qty (e.g. 1 biji)">
+                                    <button class="btn-icon">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                        Add
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     </tbody>
                 </table>
                 
-                <div class="clearfix">
-                    <button class="btn btn-add">+ Add Ingredient</button>
-                </div>
-                
-                <div style="display: flex; gap: 16px;">
+                <div style="display: flex; gap: 16px; margin-top: 32px;">
                     <a href="/menu/listmenuitem" class="btn btn-cancel">CANCEL</a>
                     <button class="btn btn-save">SAVE</button>
                 </div>

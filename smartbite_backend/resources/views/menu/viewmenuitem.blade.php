@@ -147,11 +147,9 @@
                     </div>
                 </div>
 
-                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                    <a href="/menu/listmenuitem" class="btn btn-cancel">BACK TO MENU</a>
-                    <button class="btn btn-action" style="background-color: #3b82f6; color: white;">EDIT INFO</button>
-                    <button class="btn btn-action" style="background-color: #556b2f; color: white;" onclick="window.location.href='/menu/viewrecipe'">VIEW RECIPE</button>
-                    <button class="btn btn-action" style="background-color: #ef4444; color: white; margin-left: auto;">DELETE</button>
+                <div style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border-light); align-items: center;">
+                    <button class="btn btn-action" style="background-color: #3b82f6; color: white;" onclick="window.location.href='/menu/editmenuitem'">EDIT ITEM</button>
+                    <button class="btn btn-action" style="background-color: #ef4444; color: white;">DELETE</button>
                 </div>
             </div>
         </main>

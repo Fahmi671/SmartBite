@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/waste_log_screen.dart';
 import 'screens/stock_update_screen.dart';
+import 'screens/login_screen.dart';
 
 void main() {
   runApp(const SmartBiteKitchenApp());
@@ -20,7 +21,7 @@ class SmartBiteKitchenApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF4F6F8), // Light grey background
         useMaterial3: true,
       ),
-      home: const MainLayout(),
+      home: const LoginScreen(),
     );
   }
 }
