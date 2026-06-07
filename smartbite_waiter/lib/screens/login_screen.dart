@@ -16,7 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // Just a dummy login, any click redirects to the main app interface.
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      MaterialPageRoute(builder: (_) => HomeScreen()),
     );
   }
 

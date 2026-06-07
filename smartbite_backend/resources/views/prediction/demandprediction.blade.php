@@ -118,14 +118,14 @@
             <h1 class="page-title">Demand Prediction Result</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item"><a href="/" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
                 <li class="nav-item"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
                 <li class="nav-item"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
@@ -167,20 +167,20 @@
                     </thead>
                     <tbody>
                         <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                            <td>Tomatoes</td>
+                            <td>Tomato</td>
                             <td>kg</td>
                             <td>June 13, 2026</td>
                             <td style="text-align: right; font-weight: 500;">25.0</td>
                             <td class="highlight-text" style="text-align: right;">+30.0 kg</td>
                             <td>
-                                <button class="whatsapp-btn" onclick="window.open('https://wa.me/60123456789?text=Hello%20Fresh%20Farms%20Veg,%20I%20would%20like%20to%20order%2030.0%20kg%20of%20Tomatoes.', '_blank')">
+                                <button class="whatsapp-btn" onclick="window.open('https://wa.me/60123456789?text=Hello%20Pembekal%20Sayur%20Segar,%20nak%20order%2030.0%20kg%20Tomato.', '_blank')">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                     Send to Supplier
                                 </button>
                             </td>
                         </tr>
                         <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                            <td>Rice</td>
+                            <td>Beras</td>
                             <td>kg</td>
                             <td>June 13, 2026</td>
                             <td style="text-align: right; font-weight: 500;">15.0</td>
@@ -188,13 +188,13 @@
                             <td>-</td>
                         </tr>
                         <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                            <td>Chicken Breast</td>
+                            <td>Dada Ayam</td>
                             <td>kg</td>
                             <td>June 13, 2026</td>
                             <td style="text-align: right; font-weight: 500;">40.0</td>
                             <td class="highlight-text" style="text-align: right;">+45.0 kg</td>
                             <td>
-                                <button class="whatsapp-btn" onclick="window.open('https://wa.me/60112233445?text=Hello%20Premium%20Poultry,%20I%20would%20like%20to%20order%2045.0%20kg%20of%20Chicken%20Breast.', '_blank')">
+                                <button class="whatsapp-btn" onclick="window.open('https://wa.me/60112233445?text=Hello%20Pembekal%20Ayam%20Segar,%20nak%20order%2045.0%20kg%20Dada%20Ayam.', '_blank')">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
                                     Send to Supplier
                                 </button>

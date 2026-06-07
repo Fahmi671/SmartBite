@@ -76,7 +76,7 @@ class _MenuScreenState extends State<MenuScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            double itemTotal = (item['price'] + (addEgg ? 1.50 : 0)) * quantity;
+            double itemTotal = (item['price'] + (addEgg ? 1.50 : 0.0)) * quantity;
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,

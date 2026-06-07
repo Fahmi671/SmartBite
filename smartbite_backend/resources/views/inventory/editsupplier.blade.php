@@ -107,14 +107,14 @@
             <h1 class="page-title">Edit Supplier</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item"><a href="/" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
                 <li class="nav-item"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
                 <li class="nav-item active"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
@@ -133,7 +133,7 @@
             <div class="card" style="max-width: 500px;">
                 <div class="form-group">
                     <label class="form-label">Supplier Name</label>
-                    <input type="text" class="form-input" value="Fresh Farms Veg">
+                    <input type="text" class="form-input" value="Pembekal Sayur Segar">
                 </div>
                 
                 <div class="form-group">
@@ -143,7 +143,7 @@
 
                 <div class="form-group" style="margin-bottom: 32px;">
                     <label class="form-label">Address</label>
-                    <textarea class="form-input" placeholder="Enter supplier address (or leave blank if none)">12 Market Road, KL</textarea>
+                    <textarea class="form-input" placeholder="Enter supplier address (or leave blank if none)">12 Jalan Pasar, Kota Bharu, Kelantan</textarea>
                 </div>
 
                 <div style="display: flex; gap: 16px;">

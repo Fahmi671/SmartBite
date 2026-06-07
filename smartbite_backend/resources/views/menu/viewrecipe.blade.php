@@ -123,14 +123,14 @@
             <h1 class="page-title">Recipe</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item"><a href="/" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
                 <li class="nav-item active"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
                 <li class="nav-item"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
@@ -159,19 +159,27 @@
                     <tbody>
                         <tr>
                             <td>Nasi</td>
-                            <td>1 bowl</td>
+                            <td>250g</td>
                         </tr>
                         <tr>
-                            <td>Bawang Putih</td>
-                            <td>3 cloves</td>
+                            <td>Dada Ayam</td>
+                            <td>50g</td>
+                        </tr>
+                        <tr>
+                            <td>Telur</td>
+                            <td>1 biji</td>
                         </tr>
                         <tr>
                             <td>Sawi</td>
-                            <td>1</td>
+                            <td>30g</td>
                         </tr>
                         <tr>
-                            <td>Ayam</td>
-                            <td>30g</td>
+                            <td>Bawang Putih</td>
+                            <td>10g</td>
+                        </tr>
+                        <tr>
+                            <td>Minyak Masak</td>
+                            <td>15ml</td>
                         </tr>
                         <!-- Improved Add Ingredient Row -->
                         <tr class="add-row">
@@ -185,7 +193,14 @@
                             </td>
                             <td>
                                 <div style="display: flex; gap: 8px;">
-                                    <input type="text" class="form-input" placeholder="Qty (e.g. 1 biji)">
+                                    <input type="number" class="form-input" placeholder="Qty" style="width: 80px;">
+                                    <select class="form-select" style="width: auto;">
+                                        <option>g</option>
+                                        <option>kg</option>
+                                        <option>ml</option>
+                                        <option>L</option>
+                                        <option>biji</option>
+                                    </select>
                                     <button class="btn-icon">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                                         Add

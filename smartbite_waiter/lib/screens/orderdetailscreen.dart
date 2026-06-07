@@ -60,78 +60,280 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   void _editItem(int index) {
     final item = _items[index];
     int quantity = item['quantity'];
+    List<String> currentModifiers = List<String>.from(item['modifiers'] ?? []);
     
-    showDialog(
+    bool addEgg = currentModifiers.contains('Add Fried Egg');
+    bool noVeg = currentModifiers.contains('No Veg');
+    bool extraSpicy = currentModifiers.contains('Extra Spicy');
+    
+    double modifierPrice = (addEgg ? 1.50 : 0.0) * quantity;
+    double baseUnitPrice = (((item['price'] as num) - modifierPrice) / quantity).toDouble();
+
+    final TextEditingController remarkController = TextEditingController(text: item['remark'] ?? '');
+
+    showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (context) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              title: const Text('Modify Item'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
+          builder: (BuildContext context, StateSetter setModalState) {
+            double itemTotal = (baseUnitPrice + (addEgg ? 1.50 : 0.0)) * quantity;
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.85,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Quantity:', style: TextStyle(fontSize: 16)),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF4F6F8),
-                          borderRadius: BorderRadius.circular(30),
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF4F6F8),
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Edit: ${item['name']}',
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'RM ${baseUnitPrice.toStringAsFixed(2)}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  color: Color(0xFF556B2F),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Row(
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Content
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        // Quantity
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove),
-                              onPressed: () {
-                                if (quantity > 1) setDialogState(() => quantity--);
-                              },
+                            const Text(
+                              'Quantity',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            Text(
-                              quantity.toString(),
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.add),
-                              onPressed: () => setDialogState(() => quantity++),
+                            Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF4F6F8),
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.remove),
+                                    onPressed: () {
+                                      if (quantity > 1) {
+                                        setModalState(() => quantity--);
+                                      }
+                                    },
+                                  ),
+                                  Text(
+                                    quantity.toString(),
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.add),
+                                    onPressed: () {
+                                      setModalState(() => quantity++);
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
+                        
+                        const Divider(height: 48),
+
+                        // Modifiers
+                        const Text(
+                          'Modifiers',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        
+                        _buildModifierCheckbox(
+                          title: 'Add Fried Egg',
+                          price: '+RM 1.50',
+                          value: addEgg,
+                          onChanged: (val) => setModalState(() => addEgg = val!),
+                        ),
+                        _buildModifierCheckbox(
+                          title: 'No Vegetables',
+                          price: 'Free',
+                          value: noVeg,
+                          onChanged: (val) => setModalState(() => noVeg = val!),
+                        ),
+                        _buildModifierCheckbox(
+                          title: 'Extra Spicy',
+                          price: 'Free',
+                          value: extraSpicy,
+                          onChanged: (val) => setModalState(() => extraSpicy = val!),
+                        ),
+
+                        const Divider(height: 48),
+
+                        // Remarks
+                        const Text(
+                          'Special Remarks',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: remarkController,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            hintText: '',
+                            filled: true,
+                            fillColor: const Color(0xFFF4F6F8),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                        
+                        const SizedBox(height: 32),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _items.removeAt(index);
+                              });
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Item removed from order')),
+                              );
+                            },
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            label: const Text('REMOVE ITEM', style: TextStyle(color: Colors.red)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Bottom Button
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x0A000000),
+                          blurRadius: 10,
+                          offset: Offset(0, -5),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF556B2F),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                    ],
+                      onPressed: () {
+                        setState(() {
+                          List<String> modifiers = [];
+                          if (addEgg) modifiers.add('Add Fried Egg');
+                          if (noVeg) modifiers.add('No Veg');
+                          if (extraSpicy) modifiers.add('Extra Spicy');
+
+                          item['quantity'] = quantity;
+                          item['modifiers'] = modifiers;
+                          item['remark'] = remarkController.text;
+                          item['price'] = itemTotal;
+                        });
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Item updated successfully')),
+                        );
+                      },
+                      child: Text('SAVE CHANGES - RM ${itemTotal.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
                   ),
                 ],
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('CANCEL', style: TextStyle(color: Colors.grey)),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF556B2F)),
-                  onPressed: () {
-                    setState(() {
-                      // Adjust price based on quantity ratio for dummy purposes
-                      double unitPrice = item['price'] / item['quantity'];
-                      item['quantity'] = quantity;
-                      item['price'] = unitPrice * quantity;
-                    });
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Item updated!')),
-                    );
-                  },
-                  child: const Text('SAVE', style: TextStyle(color: Colors.white)),
-                ),
-              ],
             );
           },
         );
       },
+    );
+  }
+
+  Widget _buildModifierCheckbox({
+    required String title,
+    required String price,
+    required bool value,
+    required ValueChanged<bool?> onChanged,
+  }) {
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      activeColor: const Color(0xFF556B2F),
+      title: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w500),
+      ),
+      subtitle: Text(
+        price,
+        style: TextStyle(
+          color: price.contains('+') ? const Color(0xFF556B2F) : Colors.grey,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      value: value,
+      onChanged: onChanged,
     );
   }
 
@@ -299,9 +501,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             Color itemStatusColor = _getStatusColor(item['status']);
             bool isItemPending = item['status'] == 'Pending';
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(
+            return InkWell(
+              onTap: isItemPending ? () => _editItem(idx) : null,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
@@ -369,13 +573,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       if (isItemPending)
                         Row(
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit, size: 18, color: Colors.blue),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              onPressed: () => _editItem(idx),
-                            ),
-                            const SizedBox(width: 12),
+
                             IconButton(
                               icon: const Icon(Icons.delete, size: 18, color: Colors.red),
                               padding: EdgeInsets.zero,
@@ -392,8 +590,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ),
                 ],
               ),
-            );
-          }),
+            ),
+          );
+        }),
           
           if (_items.isEmpty)
             const Padding(
@@ -451,10 +650,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ),
             onPressed: _items.isEmpty ? null : () {
+              Map<String, dynamic> checkoutOrder = Map.from(widget.order);
+              checkoutOrder['itemsList'] = _items;
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => PaymentScreen(order: widget.order),
+                  builder: (context) => PaymentScreen(order: checkoutOrder),
                 ),
               );
             },

@@ -120,14 +120,14 @@
             <h1 class="page-title">Inventory Stock Levels</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item"><a href="/" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
                 <li class="nav-item"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
                 <li class="nav-item active"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
@@ -156,36 +156,36 @@
                         </thead>
                         <tbody>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'" onclick="window.location.href='/inventory/editingredient'">
-                                <td style="font-weight: 600;">Tomatoes</td>
+                                <td style="font-weight: 600;">Tomato</td>
                                 <td><span class="badge badge-produce">Produce</span></td>
                                 <td style="text-align: right; color: #ef4444; font-weight: 600; font-size: 1.05rem;">2.5 <span style="font-size: 0.85rem; font-weight: 400;">kg</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">5.0 <span style="font-size: 0.85rem;">kg</span></td>
                                 <td style="text-align: center;"><span style="background-color: #fee2e2; color: #dc2626; padding: 6px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> Low Stock</span></td>
-                                <td style="color: var(--text-muted);">Fresh Farms Veg</td>
+                                <td style="color: var(--text-muted);">Pembekal Sayur Segar</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'" onclick="window.location.href='/inventory/editingredient'">
-                                <td style="font-weight: 600;">Rice</td>
+                                <td style="font-weight: 600;">Beras</td>
                                 <td><span class="badge badge-dry">Dry Goods</span></td>
                                 <td style="text-align: right; font-weight: 600; font-size: 1.05rem;">45.0 <span style="font-size: 0.85rem; font-weight: 400; color: var(--text-muted);">kg</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">20.0 <span style="font-size: 0.85rem;">kg</span></td>
                                 <td style="text-align: center;"><span style="background-color: #dcfce7; color: #166534; padding: 6px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> Optimal</span></td>
-                                <td style="color: var(--text-muted);">Global Grains Inc</td>
+                                <td style="color: var(--text-muted);">Pemborong Beras Utama</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'" onclick="window.location.href='/inventory/editingredient'">
-                                <td style="font-weight: 600;">Chicken Breast</td>
+                                <td style="font-weight: 600;">Dada Ayam</td>
                                 <td><span class="badge badge-produce">Produce</span></td>
                                 <td style="text-align: right; color: #ef4444; font-weight: 600; font-size: 1.05rem;">8.0 <span style="font-size: 0.85rem; font-weight: 400;">kg</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">15.0 <span style="font-size: 0.85rem;">kg</span></td>
                                 <td style="text-align: center;"><span style="background-color: #fee2e2; color: #dc2626; padding: 6px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> Low Stock</span></td>
-                                <td style="color: var(--text-muted);">Premium Poultry</td>
+                                <td style="color: var(--text-muted);">Pembekal Ayam Segar</td>
                             </tr>
                             <tr style="transition: background-color 0.2s; cursor: pointer;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'" onclick="window.location.href='/inventory/editingredient'">
-                                <td style="font-weight: 600;">Cooking Oil</td>
+                                <td style="font-weight: 600;">Minyak Masak</td>
                                 <td><span class="badge badge-dry">Dry Goods</span></td>
                                 <td style="text-align: right; font-weight: 600; font-size: 1.05rem;">12.0 <span style="font-size: 0.85rem; font-weight: 400; color: var(--text-muted);">L</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">5.0 <span style="font-size: 0.85rem;">L</span></td>
                                 <td style="text-align: center;"><span style="background-color: #dcfce7; color: #166534; padding: 6px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> Optimal</span></td>
-                                <td style="color: var(--text-muted);">Global Grains Inc</td>
+                                <td style="color: var(--text-muted);">Pemborong Beras Utama</td>
                             </tr>
                         </tbody>
                     </table>

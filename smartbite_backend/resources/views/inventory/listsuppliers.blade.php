@@ -126,14 +126,14 @@
             <h1 class="page-title">Manage Suppliers</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item"><a href="/" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
                 <li class="nav-item"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
                 <li class="nav-item active"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
@@ -150,7 +150,7 @@
             </div>
 
             <div class="card">
-                <button class="add-supplier-btn">Add Supplier</button>
+                <button class="add-supplier-btn" onclick="window.location.href='/inventory/addsupplier'">Add Supplier</button>
                 
                 <table class="data-table">
                     <thead>
@@ -162,19 +162,19 @@
                     </thead>
                     <tbody>
                         <tr style="cursor: pointer;" onclick="window.location.href='/inventory/editsupplier'">
-                            <td style="font-weight: 600;">Fresh Farms Veg</td>
+                            <td style="font-weight: 600;">Pembekal Sayur Segar</td>
                             <td>+60123456789</td>
-                            <td style="color: var(--text-muted);">12 Market Road, KL</td>
+                            <td style="color: var(--text-muted);">12 Jalan Pasar, Kota Bharu, Kelantan</td>
                         </tr>
                         <tr style="cursor: pointer;" onclick="window.location.href='/inventory/editsupplier'">
-                            <td style="font-weight: 600;">Global Grains Inc</td>
+                            <td style="font-weight: 600;">Pemborong Beras Utama</td>
                             <td>+60198765432</td>
-                            <td style="color: var(--text-muted);">-</td>
+                            <td style="color: var(--text-muted);">Lot 4, Kawasan Perindustrian Pengkalan Chepa, Kelantan</td>
                         </tr>
                         <tr style="cursor: pointer;" onclick="window.location.href='/inventory/editsupplier'">
-                            <td style="font-weight: 600;">Premium Poultry</td>
+                            <td style="font-weight: 600;">Pembekal Ayam Segar</td>
                             <td>+60112233445</td>
-                            <td style="color: var(--text-muted);">Lot 8, Farm Zone, Shah Alam</td>
+                            <td style="color: var(--text-muted);">Batu 2, Jalan Pasir Puteh, Kelantan</td>
                         </tr>
                     </tbody>
                 </table>

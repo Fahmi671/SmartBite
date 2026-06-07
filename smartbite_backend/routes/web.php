@@ -74,6 +74,10 @@ Route::get('/inventory/editsupplier', function () {
     return view('inventory.editsupplier');
 });
 
+Route::get('/inventory/addsupplier', function () {
+    return view('inventory.addsupplier');
+});
+
 Route::get('/prediction/demandprediction', function () {
     return view('prediction.demandprediction');
 });

@@ -140,44 +140,19 @@
             <h1 class="page-title">Manage Order Modifiers</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
         <!-- Sidebar -->
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item">
-                    <a href="/" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                        <span>Home</span>
-                    </a>
-                </li>
-                <li class="nav-item active">
-                    <a href="/menu/listmenuitem" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                        <span>Menu</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/inventory/listinventory" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                        <span>Inventory</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/staff/listofstaffaccount" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        <span>Staff Account</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/prediction/demandprediction" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                        <span>Prediction</span>
-                    </a>
-                </li>
+                <li class="nav-item"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item active"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
+                <li class="nav-item"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
+                <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
+                <li class="nav-item"><a href="/prediction/demandprediction" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg><span>Prediction</span></a></li>
             </ul>
         </nav>
 
@@ -207,24 +182,24 @@
                         </thead>
                         <tbody>
                             <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td style="font-weight: 600;">Add Fried Egg</td>
+                                <td style="font-weight: 600;">Tambah Telur Mata</td>
                                 <td><span class="badge badge-neutral">Add-on</span></td>
                                 <td style="text-align: right; color: #166534; font-weight: 500;">+RM 1.50</td>
-                                <td>Egg</td>
+                                <td>Telur</td>
                                 <td style="text-align: right;"><span class="badge badge-negative">-1 unit</span></td>
                             </tr>
                             <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td style="font-weight: 600;">No Vegetables</td>
+                                <td style="font-weight: 600;">Tiada Sayur</td>
                                 <td><span class="badge badge-neutral">Removal</span></td>
                                 <td style="text-align: right; color: var(--text-muted);">RM 0.00</td>
-                                <td>Mixed Veg</td>
+                                <td>Sawi</td>
                                 <td style="text-align: right;"><span class="badge badge-positive">+20 g</span></td>
                             </tr>
                             <tr onclick="window.location.href='/menu/editmodifier'" style="cursor: pointer; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td style="font-weight: 600;">Extra Chicken</td>
+                                <td style="font-weight: 600;">Ayam Lebih</td>
                                 <td><span class="badge badge-neutral">Add-on</span></td>
                                 <td style="text-align: right; color: #166534; font-weight: 500;">+RM 3.00</td>
-                                <td>Chicken</td>
+                                <td>Ayam</td>
                                 <td style="text-align: right;"><span class="badge badge-negative">-50 g</span></td>
                             </tr>
                         </tbody>

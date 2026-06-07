@@ -32,7 +32,7 @@ class _CartScreenState extends State<CartScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            double itemTotal = (menuItem['price'] + (addEgg ? 1.50 : 0)) * quantity;
+            double itemTotal = (menuItem['price'] + (addEgg ? 1.50 : 0.0)) * quantity;
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,

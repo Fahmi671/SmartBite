@@ -14,8 +14,6 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Custom CSS -->
-    <!-- Tailwind CSS for Receipt Modal styling -->
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         /* Base Styles */
         :root {
@@ -221,45 +219,19 @@
             <h1 class="page-title">Home</h1>
         </div>
         <div class="topbar-right">
-            <button class="logout-btn">Log Out</button>
+            <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
         </div>
     </header>
 
     <div class="layout-container">
         <!-- Sidebar -->
-        <nav class="sidebar" id="sidebar">
+                <nav class="sidebar" id="sidebar">
             <ul class="nav-menu">
-                <li class="nav-item active">
-                    <a href="#" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-                        <span>Home</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/menu/listmenuitem" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-                        <span>Menu</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="#" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                        <span>Inventory</span>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a href="/staff/listofstaffaccount" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                        <span>Staff Account</span>
-                    </a>
-                </li>
-                <!-- Prediction -->
-                <li class="nav-item">
-                    <a href="#" class="nav-link">
-                        <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                        <span>Prediction</span>
-                    </a>
-                </li>
+                <li class="nav-item active"><a href="/dashboard" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg><span>Home</span></a></li>
+                <li class="nav-item"><a href="/menu/listmenuitem" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg><span>Menu</span></a></li>
+                <li class="nav-item"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
+                <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
+                <li class="nav-item"><a href="/prediction/demandprediction" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg><span>Prediction</span></a></li>
             </ul>
         </nav>
 
@@ -424,15 +396,15 @@
                         </thead>
                         <tbody>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td>Tomatoes</td>
+                                <td>Tomato</td>
                                 <td>2.5 kg</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td>Rice</td>
+                                <td>Beras</td>
                                 <td>1.0 kg</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td>Chicken Breast</td>
+                                <td>Dada Ayam</td>
                                 <td>0.5 kg</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
@@ -512,40 +484,40 @@
     </div>
 
     <!-- Receipt Modal -->
-    <div id="receiptModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center" style="display: none;">
-        <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden relative">
-            <button onclick="closeReceipt()" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800">
+    <div id="receiptModal" style="display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.5); z-index: 50; flex-direction: column; align-items: center; justify-content: center;">
+        <div style="background-color: white; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); width: 100%; max-width: 450px; overflow: hidden; position: relative;">
+            <button onclick="closeReceipt()" style="position: absolute; top: 16px; right: 16px; color: #6b7280; background: none; border: none; cursor: pointer;">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
-            <div class="p-8 pb-4 border-b border-gray-200 text-center">
-                <img src="{{ asset('images/smartbite_logo.png') }}" alt="SmartBite Logo" class="h-12 mx-auto mb-2 object-contain">
-                <h2 class="text-lg font-bold text-gray-800 uppercase tracking-widest">Receipt</h2>
-                <p class="text-sm text-gray-500 mt-1" id="receiptOrderId">#ORD-000</p>
-                <p class="text-xs text-gray-400" id="receiptDateTime">Date, Time</p>
+            <div style="padding: 32px 32px 16px; border-bottom: 1px solid #e5e7eb; text-align: center;">
+                <img src="{{ asset('images/smartbite_logo.png') }}" alt="SmartBite Logo" style="height: 48px; margin: 0 auto 8px; object-fit: contain;">
+                <h2 style="font-size: 1.125rem; font-weight: 700; color: #1f2937; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px;">Receipt</h2>
+                <p style="font-size: 0.875rem; color: #6b7280; margin-top: 4px;" id="receiptOrderId">#ORD-000</p>
+                <p style="font-size: 0.75rem; color: #9ca3af;" id="receiptDateTime">Date, Time</p>
             </div>
-            <div class="p-8 pt-4 bg-gray-50">
-                <div class="flex justify-between text-sm text-gray-600 mb-6 pb-4 border-b border-dashed border-gray-300">
-                    <span>Waiter: <strong id="receiptWaiter" class="text-gray-800">Name</strong></span>
-                    <span>Status: <strong id="receiptStatus" class="text-green-600">Completed</strong></span>
+            <div style="padding: 32px 32px 16px; background-color: #f9fafb;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; color: #4b5563; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #d1d5db;">
+                    <span>Waiter: <strong id="receiptWaiter" style="color: #1f2937;">Name</strong></span>
+                    <span>Status: <strong id="receiptStatus" style="color: #16a34a;">Completed</strong></span>
                 </div>
-                <div class="mb-6" id="receiptItems">
+                <div style="margin-bottom: 24px;" id="receiptItems">
                     <!-- Items injected here -->
                 </div>
-                <div class="border-t border-gray-300 pt-4 space-y-2 text-sm text-gray-600">
-                    <div class="flex justify-between">
+                <div style="border-top: 1px solid #d1d5db; padding-top: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 0.875rem; color: #4b5563;">
+                    <div style="display: flex; justify-content: space-between;">
                         <span>Subtotal</span>
                         <span id="receiptSubtotal">RM0.00</span>
                     </div>
-                    <div class="flex justify-between">
+                    <div style="display: flex; justify-content: space-between;">
                         <span>SST (6%)</span>
                         <span id="receiptTax">RM0.00</span>
                     </div>
-                    <div class="flex justify-between text-lg font-bold text-gray-800 pt-2 border-t border-dashed border-gray-300">
+                    <div style="display: flex; justify-content: space-between; font-size: 1.125rem; font-weight: 700; color: #1f2937; padding-top: 8px; border-top: 1px dashed #d1d5db; margin-top: 8px;">
                         <span>Total</span>
                         <span id="receiptTotal">RM0.00</span>
                     </div>
                 </div>
-                <div class="mt-8 text-center text-xs text-gray-400 uppercase tracking-wide">
+                <div style="margin-top: 32px; text-align: center; font-size: 0.75rem; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.05em;">
                     Thank you for dining with SmartBite
                 </div>
             </div>
@@ -562,9 +534,9 @@
             document.getElementById('receiptStatus').textContent = status;
             
             if (status === 'Completed') {
-                document.getElementById('receiptStatus').className = 'text-green-600';
+                document.getElementById('receiptStatus').style.color = '#16a34a';
             } else {
-                document.getElementById('receiptStatus').className = 'text-yellow-600';
+                document.getElementById('receiptStatus').style.color = '#ca8a04';
             }
 
             let itemsHtml = '';
@@ -573,12 +545,12 @@
                 let itemTotal = item.qty * item.price;
                 subtotal += itemTotal;
                 itemsHtml += `
-                    <div class="flex justify-between items-start mb-2">
-                        <div class="flex gap-2 text-sm text-gray-800">
-                            <span class="font-medium">${item.qty}x</span>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                        <div style="display: flex; gap: 8px; font-size: 0.875rem; color: #1f2937;">
+                            <span style="font-weight: 500;">${item.qty}x</span>
                             <span>${item.name}</span>
                         </div>
-                        <span class="text-sm text-gray-600">RM${itemTotal.toFixed(2)}</span>
+                        <span style="font-size: 0.875rem; color: #4b5563;">RM${itemTotal.toFixed(2)}</span>
                     </div>
                 `;
             });

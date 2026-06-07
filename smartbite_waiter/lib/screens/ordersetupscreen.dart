@@ -114,28 +114,28 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _tableController,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF556B2F),
-                ),
-                decoration: InputDecoration(
-                  hintText: 'e.g. 12',
-                  hintStyle: TextStyle(
-                    color: Colors.grey[400],
-                    fontSize: 32,
+              Center(
+                child: SizedBox(
+                  width: 200,
+                  child: TextField(
+                    controller: _tableController,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF556B2F),
+                    ),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: const Color(0xFFF4F6F8),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
                   ),
-                  filled: true,
-                  fillColor: const Color(0xFFF4F6F8),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 24),
                 ),
               ),
             ],
