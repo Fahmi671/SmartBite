@@ -183,7 +183,6 @@
         }
 
         .data-table tr:last-child td {
-            font-weight: 700;
             border-bottom: none;
         }
 
@@ -232,6 +231,7 @@
                 <li class="nav-item"><a href="/inventory/listinventory" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg><span>Inventory</span></a></li>
                 <li class="nav-item"><a href="/staff/listofstaffaccount" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span>Staff Account</span></a></li>
                 <li class="nav-item"><a href="/prediction/demandprediction" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg><span>Prediction</span></a></li>
+                <li class="nav-item"><a href="/qrimage" class="nav-link"><svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span>QR Code</span></a></li>
             </ul>
         </nav>
 
@@ -262,6 +262,11 @@
                 <div id="dateRangeSelector" style="display: none; align-items: center; gap: 8px;">
                     <input type="date" class="filter-select" style="min-width: auto; padding: 8px;">
                     <span style="color: var(--text-muted); font-size: 0.9rem;">to</span>
+                    <input type="date" class="filter-select" style="min-width: auto; padding: 8px;">
+                    <button class="export-btn" style="background-color: var(--primary-yellow); padding: 8px 16px; border-radius: 8px; color: var(--text-main);">Choose</button>
+                </div>
+
+                <div id="singleDateSelector" style="display: none; align-items: center; gap: 8px;">
                     <input type="date" class="filter-select" style="min-width: auto; padding: 8px;">
                     <button class="export-btn" style="background-color: var(--primary-yellow); padding: 8px 16px; border-radius: 8px; color: var(--text-main);">Choose</button>
                 </div>
@@ -347,8 +352,12 @@
             <!-- VIEW 3: Sales by Payment Type (Table) -->
             <div id="view-payment" class="view-section">
                 <div class="card">
-                    <button class="export-btn">EXPORT</button>
-                    
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px; justify-content: flex-end;">
+                        <input type="date" class="filter-select" style="min-width: auto; padding: 8px;">
+                        <span style="color: var(--text-muted); font-size: 0.9rem;">to</span>
+                        <input type="date" class="filter-select" style="min-width: auto; padding: 8px;">
+                        <button style="background-color: var(--primary-yellow); padding: 8px 16px; border-radius: 8px; color: var(--text-main); border: none; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm);">Choose</button>
+                    </div>
                     <div style="border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;">
                     <table class="data-table" style="margin-top: 0;">
                         <thead style="background-color: #f8fafc;">
@@ -369,7 +378,7 @@
                                 <td>3</td>
                                 <td>RM78.00</td>
                             </tr>
-                            <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                            <tr style="border-bottom: 1px solid var(--border-light); font-weight: 700; transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td>Total</td>
                                 <td>4</td>
                                 <td>RM92.00</td>
@@ -385,31 +394,31 @@
             <!-- CATEGORY: Waste Analysis -->
             <div id="category-waste" class="category-section" style="display: none;">
                 <div class="card">
-                    <h3 class="card-title">Weekly Waste Log</h3>
+                    <h3 class="card-title">Daily Waste Log</h3>
                     <div style="border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden;">
                     <table class="data-table" style="margin-top: 0;">
                         <thead style="background-color: #f8fafc;">
                             <tr>
                                 <th>Ingredient</th>
                                 <th>Amount Wasted</th>
+                                <th>Reason</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td>Tomato</td>
                                 <td>2.5 kg</td>
+                                <td>Spoiled</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td>Beras</td>
                                 <td>1.0 kg</td>
+                                <td>Dropped</td>
                             </tr>
                             <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
                                 <td>Dada Ayam</td>
                                 <td>0.5 kg</td>
-                            </tr>
-                            <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td><strong>Total Wasted</strong></td>
-                                <td style="color: #ef4444; font-weight: 700;">4.0 kg</td>
+                                <td>Expired</td>
                             </tr>
                         </tbody>
                     </table>
@@ -583,6 +592,7 @@
             const subViewSelector = document.getElementById('viewSelector');
             const waiterSelector = document.getElementById('waiterSelector');
             const dateRangeSelector = document.getElementById('dateRangeSelector');
+            const singleDateSelector = document.getElementById('singleDateSelector');
             
             const categories = {
                 'sales': document.getElementById('category-sales'),
@@ -607,18 +617,22 @@
                     subViewSelector.style.display = 'inline-block';
                     waiterSelector.style.display = 'inline-block';
                     dateRangeSelector.style.display = 'none';
+                    singleDateSelector.style.display = 'none';
                 } else if (selectedCat === 'waste') {
                     subViewSelector.style.display = 'none';
                     waiterSelector.style.display = 'none';
-                    dateRangeSelector.style.display = 'flex';
+                    dateRangeSelector.style.display = 'none';
+                    singleDateSelector.style.display = 'flex';
                 } else if (selectedCat === 'trend') {
                     subViewSelector.style.display = 'none';
                     waiterSelector.style.display = 'none';
                     dateRangeSelector.style.display = 'flex';
+                    singleDateSelector.style.display = 'none';
                 } else if (selectedCat === 'history') {
                     subViewSelector.style.display = 'none';
                     waiterSelector.style.display = 'inline-block';
                     dateRangeSelector.style.display = 'flex';
+                    singleDateSelector.style.display = 'none';
                 }
             });
 

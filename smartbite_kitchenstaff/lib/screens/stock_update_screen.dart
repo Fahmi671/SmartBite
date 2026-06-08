@@ -10,10 +10,11 @@ class StockUpdateScreen extends StatefulWidget {
 class _StockUpdateScreenState extends State<StockUpdateScreen> {
   // Mock data
   final List<Map<String, dynamic>> _inventory = [
-    {'name': 'Chicken (Whole)', 'system_stock': 15.0, 'unit': 'birds'},
-    {'name': 'Rice', 'system_stock': 25.5, 'unit': 'kg'},
-    {'name': 'Cooking Oil', 'system_stock': 10.0, 'unit': 'L'},
-    {'name': 'Eggs', 'system_stock': 8.0, 'unit': 'trays'},
+    {'name': 'Tomato', 'system_stock': 12.0, 'unit': 'kg'},
+    {'name': 'Beras', 'system_stock': 25.5, 'unit': 'kg'},
+    {'name': 'Dada Ayam', 'system_stock': 15.0, 'unit': 'kg'},
+    {'name': 'Minyak Masak', 'system_stock': 10.0, 'unit': 'L'},
+    {'name': 'Telur', 'system_stock': 8.0, 'unit': 'tray'},
   ];
 
   // Store user inputs for physical stock
@@ -51,35 +52,31 @@ class _StockUpdateScreenState extends State<StockUpdateScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
-        title: const Text('Physical Stock Update'),
+        title: const Text('Stock Update'),
         backgroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Audit Physical Inventory',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Compare system-calculated stock against actual physical items in the kitchen.',
-              style: TextStyle(color: Colors.grey),
-            ),
-            const SizedBox(height: 24),
             Expanded(
-              child: Card(
-                color: Colors.white,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade300),
+                ),
                 child: ListView.separated(
                   itemCount: _inventory.length,
                   separatorBuilder: (context, index) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final item = _inventory[index];
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
                       child: Row(
                         children: [
                           Expanded(
@@ -88,7 +85,8 @@ class _StockUpdateScreenState extends State<StockUpdateScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(item['name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                                Text('System Stock: ${item['system_stock']} ${item['unit']}', style: const TextStyle(color: Colors.grey)),
+                                const SizedBox(height: 4),
+                                Text('System Stock: ${item['system_stock']} ${item['unit']}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
                               ],
                             ),
                           ),
@@ -113,7 +111,7 @@ class _StockUpdateScreenState extends State<StockUpdateScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
                             ),
                             onPressed: () => _saveStock(index),
-                            child: const Text('SAVE'),
+                            child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.bold)),
                           ),
                         ],
                       ),

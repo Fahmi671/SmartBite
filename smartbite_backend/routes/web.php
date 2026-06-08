@@ -10,6 +10,10 @@ Route::get('/dashboard', function () {
     return view('home.managerhomepage');
 });
 
+Route::get('/qrimage', function () {
+    return view('home.qrimage');
+});
+
 Route::get('/menu/listmenuitem', function () {
     return view('menu.listmenuitem');
 });

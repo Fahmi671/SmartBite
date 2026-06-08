@@ -5,11 +5,15 @@ import 'receipt_screen.dart';
 class PaymentConfirmationScreen extends StatefulWidget {
   final Map<String, dynamic> order;
   final String paymentMethod;
+  final double? amountToPay;
+  final List<Map<String, dynamic>>? selectedItems;
 
   const PaymentConfirmationScreen({
     super.key,
     required this.order,
     required this.paymentMethod,
+    this.amountToPay,
+    this.selectedItems,
   });
 
   @override
@@ -32,16 +36,18 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
       return;
     }
     double amountPaid = double.tryParse(value) ?? 0.0;
+    double targetAmount = widget.amountToPay ?? widget.order['total'];
     setState(() {
-      _change = amountPaid - widget.order['total'];
+      _change = amountPaid - targetAmount;
     });
   }
 
   void _completePayment() {
-    double amountPaid = widget.order['total'];
+    double targetAmount = widget.amountToPay ?? widget.order['total'];
+    double amountPaid = targetAmount;
     if (widget.paymentMethod == 'Cash') {
       amountPaid = double.tryParse(_cashController.text) ?? 0.0;
-      if (amountPaid < widget.order['total']) {
+      if (amountPaid < targetAmount) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Insufficient cash amount')),
         );
@@ -57,6 +63,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
           paymentMethod: widget.paymentMethod,
           amountPaid: amountPaid,
           changeDue: _change < 0 ? 0 : _change,
+          selectedItems: widget.selectedItems,
         ),
       ),
     );
@@ -87,7 +94,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
                   style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'RM ${widget.order['total'].toStringAsFixed(2)}',
+                  'RM ${(widget.amountToPay ?? widget.order['total']).toStringAsFixed(2)}',
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,

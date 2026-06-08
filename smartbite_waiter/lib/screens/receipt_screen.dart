@@ -5,6 +5,7 @@ class ReceiptScreen extends StatefulWidget {
   final String paymentMethod;
   final double amountPaid;
   final double changeDue;
+  final List<Map<String, dynamic>>? selectedItems;
 
   const ReceiptScreen({
     super.key,
@@ -12,6 +13,7 @@ class ReceiptScreen extends StatefulWidget {
     required this.paymentMethod,
     required this.amountPaid,
     required this.changeDue,
+    this.selectedItems,
   });
 
   @override
@@ -54,9 +56,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       backgroundColor: const Color(0xFFF4F6F8),
       appBar: AppBar(
         title: const Text('Receipt'),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        foregroundColor: Colors.black,
       ),
       body: ListView(
         padding: const EdgeInsets.all(24),
@@ -97,7 +96,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 const SizedBox(height: 16),
                 
                 // Items List
-                ...((widget.order['itemsList'] as List? ?? [])).map((item) {
+                ...((widget.selectedItems ?? widget.order['itemsList'] as List? ?? [])).map((item) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
@@ -134,7 +133,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   children: [
                     const Text('Total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     Text(
-                      'RM ${widget.order['total'].toStringAsFixed(2)}',
+                      'RM ${(widget.selectedItems != null ? widget.selectedItems!.fold(0.0, (sum, item) => sum + (item['price'] as num).toDouble()) : widget.order['total']).toStringAsFixed(2)}',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ],

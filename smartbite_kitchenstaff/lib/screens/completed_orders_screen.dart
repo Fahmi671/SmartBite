@@ -13,8 +13,9 @@ class CompletedOrdersScreen extends StatelessWidget {
         'type': 'Dine-in',
         'time': '30 mins ago',
         'items': [
-          {'name': 'Nasi Kerabu Daging Bakar', 'qty': 1},
-          {'name': 'Sirap Bandung', 'qty': 1},
+          {'name': 'Nasi Goreng Kampung', 'qty': 1},
+          {'name': 'Milo Ais', 'qty': 1},
+          {'name': 'Teh O Ais', 'qty': 2},
         ],
       },
       {
@@ -23,8 +24,8 @@ class CompletedOrdersScreen extends StatelessWidget {
         'type': 'Takeaway',
         'time': '45 mins ago',
         'items': [
-          {'name': 'Burger Ayam Special', 'qty': 2},
-          {'name': 'Fries (Large)', 'qty': 1},
+          {'name': 'Bihun Tomyam', 'qty': 2},
+          {'name': 'Nasi Lemak Ayam Goreng', 'qty': 1},
         ],
       },
     ];
