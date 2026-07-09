@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'menuscreen.dart';
+import '../theme/app_colors.dart';
 
 class OrderSetupScreen extends StatefulWidget {
   const OrderSetupScreen({super.key});
@@ -40,12 +41,12 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Take Order'),
         elevation: 0,
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF2D3748),
+        foregroundColor: AppColors.textPrimary,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -70,7 +71,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF2D3748),
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 16),
@@ -102,7 +103,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF2D3748),
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -124,11 +125,11 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF556B2F),
+                      color: AppColors.primary,
                     ),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: const Color(0xFFF4F6F8),
+                      fillColor: AppColors.background,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide.none,
@@ -149,7 +150,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
             height: 56,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF556B2F),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -188,10 +189,10 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF556B2F) : const Color(0xFFF4F6F8),
+          color: isSelected ? AppColors.primary : AppColors.background,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF556B2F) : Colors.transparent,
+            color: isSelected ? AppColors.primary : Colors.transparent,
             width: 2,
           ),
         ),

@@ -10,6 +10,10 @@ Route::get('/dashboard', function () {
     return view('home.managerhomepage');
 });
 
+Route::get('/analytics', function () {
+    return view('analytics.dashboard');
+});
+
 Route::get('/qrimage', function () {
     return view('home.qrimage');
 });
@@ -22,16 +26,24 @@ Route::get('/menu/additem', function () {
     return view('menu.additem');
 });
 
-Route::get('/menu/viewrecipe', function () {
-    return view('menu.viewrecipe');
-});
-
 Route::get('/menu/viewmenuitem', function () {
     return view('menu.viewmenuitem');
 });
 
 Route::get('/menu/editmenuitem', function () {
     return view('menu.editmenuitem');
+});
+
+Route::get('/menu/listcategory', function () {
+    return view('menu.listcategory');
+});
+
+Route::get('/menu/addcategory', function () {
+    return view('menu.addcategory');
+});
+
+Route::get('/menu/editcategory', function () {
+    return view('menu.editcategory');
 });
 
 Route::get('/menu/listmodifiers', function () {
@@ -68,18 +80,6 @@ Route::get('/inventory/addingredient', function () {
 
 Route::get('/inventory/editingredient', function () {
     return view('inventory.editingredient');
-});
-
-Route::get('/inventory/listsuppliers', function () {
-    return view('inventory.listsuppliers');
-});
-
-Route::get('/inventory/editsupplier', function () {
-    return view('inventory.editsupplier');
-});
-
-Route::get('/inventory/addsupplier', function () {
-    return view('inventory.addsupplier');
 });
 
 Route::get('/prediction/demandprediction', function () {

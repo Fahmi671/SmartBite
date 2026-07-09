@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'payment_confirmation_screen.dart';
+import '../theme/app_colors.dart';
 
 class PaymentScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -99,7 +100,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               children: [
@@ -113,14 +114,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   style: const TextStyle(
                     fontSize: 36,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2D3748),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4F6F8),
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -140,7 +141,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               children: [
@@ -158,7 +159,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           _isSplitPayment = value;
                         });
                       },
-                      activeColor: const Color(0xFF556B2F),
+                      activeColor: AppColors.primary,
                     ),
                   ],
                 ),
@@ -199,7 +200,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           ),
                           Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF4F6F8),
+                              color: AppColors.background,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Row(
@@ -216,7 +217,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                           });
                                         }
                                       : null,
-                                  color: const Color(0xFF556B2F),
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
@@ -235,7 +236,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                           });
                                         }
                                       : null,
-                                  color: const Color(0xFF556B2F),
+                                  color: AppColors.primary,
                                 ),
                               ],
                             ),
@@ -248,9 +249,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF7FEE7),
+                      color: AppColors.surfaceTint,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF556B2F).withOpacity(0.3)),
+                      border: Border.all(color: AppColors.primary.withOpacity(0.3)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -260,7 +261,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           'RM ${_calculateSplitAmount().toStringAsFixed(2)}',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF556B2F),
+                            color: AppColors.primary,
                             fontSize: 18,
                           ),
                         ),
@@ -309,7 +310,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           height: 56,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF556B2F),
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -336,10 +337,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFF7FEE7) : Colors.white,
+          color: isSelected ? AppColors.surfaceTint : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF556B2F) : const Color(0xFFE2E8F0),
+            color: isSelected ? AppColors.primary : AppColors.border,
             width: 2,
           ),
         ),
@@ -348,7 +349,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             Icon(
               icon,
               size: 32,
-              color: isSelected ? const Color(0xFF556B2F) : Colors.grey[400],
+              color: isSelected ? AppColors.primary : Colors.grey[400],
             ),
             const SizedBox(height: 8),
             Text(
@@ -356,7 +357,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: isSelected ? const Color(0xFF556B2F) : Colors.grey[600],
+                color: isSelected ? AppColors.primary : Colors.grey[600],
               ),
             ),
           ],

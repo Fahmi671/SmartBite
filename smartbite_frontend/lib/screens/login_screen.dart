@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'homescreen.dart';
+import 'kitchen/kitchen_home_screen.dart';
+import '../theme/app_colors.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,19 +13,23 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _idController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  String _selectedRole = 'Waiter';
 
   void _handleLogin() {
-    // Just a dummy login, any click redirects to the main app interface.
+    // Just a dummy login — the role toggle stands in for the system
+    // identifying the user's assigned role and redirecting accordingly.
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => HomeScreen()),
+      MaterialPageRoute(
+        builder: (_) => _selectedRole == 'Waiter' ? HomeScreen() : const KitchenHomeScreen(),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: AppColors.background,
       body: Center(
         child: SingleChildScrollView(
           child: Padding(
@@ -39,14 +45,31 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Logo
-                      Image.asset(
-                        'assets/smartbite_logo.png',
-                        height: 150,
-                        errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image, size: 150),
+                      const Text(
+                        'SmartBite',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                          letterSpacing: -0.5,
+                        ),
                       ),
-                      const SizedBox(height: 16),
                       const SizedBox(height: 32),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'Waiter', label: Text('Waiter'), icon: Icon(Icons.restaurant)),
+                          ButtonSegment(value: 'Kitchen Staff', label: Text('Kitchen Staff'), icon: Icon(Icons.kitchen)),
+                        ],
+                        selected: {_selectedRole},
+                        onSelectionChanged: (selection) {
+                          setState(() => _selectedRole = selection.first);
+                        },
+                        style: SegmentedButton.styleFrom(
+                          selectedBackgroundColor: AppColors.primary,
+                          selectedForegroundColor: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
                       TextField(
                         controller: _idController,
                         decoration: const InputDecoration(
@@ -73,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 48,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0D6EFD), // Blue matching logo
+                            backgroundColor: AppColors.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),

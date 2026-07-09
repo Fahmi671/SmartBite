@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'orderdetailscreen.dart';
+import '../theme/app_colors.dart';
+import '../utils/order_status.dart';
 
 class OrderListScreen extends StatelessWidget {
   const OrderListScreen({super.key});
 
-  final List<Map<String, dynamic>> _activeOrders = const [
+  final List<Map<String, dynamic>> _openOrders = const [
     {
       'id': '#ORD-1042',
       'table': '12',
       'type': 'Dine-in',
       'items': 4,
-      'status': 'Preparing',
+      'status': 'Open',
       'time': '12:30 PM',
       'total': 24.50,
     },
@@ -19,21 +21,40 @@ class OrderListScreen extends StatelessWidget {
       'table': 'N/A',
       'type': 'Takeaway',
       'items': 2,
-      'status': 'Pending',
+      'status': 'Open',
       'time': '12:35 PM',
       'total': 14.00,
     },
   ];
 
-  final List<Map<String, dynamic>> _completedOrders = const [
+  final List<Map<String, dynamic>> _paidOrders = const [
     {
       'id': '#ORD-1040',
       'table': '04',
       'type': 'Dine-in',
       'items': 3,
-      'status': 'Completed',
+      'status': 'Paid',
       'time': '12:10 PM',
-      'total': 18.00,
+      'total': 28.50,
+      // Paid across two split-payment transactions — Order Detail shows a
+      // Payment History picker instead of a single combined receipt.
+      'payments': [
+        {
+          'method': 'Cash',
+          'time': '12:08 PM',
+          'items': [
+            {'name': 'Nasi Goreng Kampung', 'quantity': 2, 'modifiers': ['Add Fried Egg'], 'price': 17.00},
+            {'name': 'Teh O Ais', 'quantity': 2, 'modifiers': [], 'price': 4.00},
+          ],
+        },
+        {
+          'method': 'QR Pay',
+          'time': '12:10 PM',
+          'items': [
+            {'name': 'Bihun Tomyam', 'quantity': 1, 'modifiers': ['Extra Spicy'], 'price': 7.50},
+          ],
+        },
+      ],
     },
   ];
 
@@ -45,12 +66,12 @@ class OrderListScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('List of Orders'),
           bottom: const TabBar(
-            indicatorColor: Color(0xFF556B2F),
-            labelColor: Color(0xFF2D3748),
+            indicatorColor: AppColors.primary,
+            labelColor: AppColors.textPrimary,
             unselectedLabelColor: Colors.grey,
             tabs: [
-              Tab(text: 'Active Orders'),
-              Tab(text: 'Completed'),
+              Tab(text: 'Open'),
+              Tab(text: 'Paid'),
             ],
           ),
         ),
@@ -59,17 +80,17 @@ class OrderListScreen extends StatelessWidget {
             // Active Tab
             ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _activeOrders.length,
+              itemCount: _openOrders.length,
               itemBuilder: (context, index) {
-                return _buildOrderCard(context, _activeOrders[index], isActive: true);
+                return _buildOrderCard(context, _openOrders[index]);
               },
             ),
-            // Completed Tab
+            // Paid Tab
             ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: _completedOrders.length,
+              itemCount: _paidOrders.length,
               itemBuilder: (context, index) {
-                return _buildOrderCard(context, _completedOrders[index], isActive: false);
+                return _buildOrderCard(context, _paidOrders[index]);
               },
             ),
           ],
@@ -78,21 +99,8 @@ class OrderListScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOrderCard(BuildContext context, Map<String, dynamic> order, {required bool isActive}) {
-    Color statusColor;
-    switch (order['status']) {
-      case 'Pending':
-        statusColor = Colors.grey; // Changed to silver/grey as requested
-        break;
-      case 'Preparing':
-        statusColor = Colors.orange;
-        break;
-      case 'Completed':
-        statusColor = const Color(0xFF556B2F);
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
+  Widget _buildOrderCard(BuildContext context, Map<String, dynamic> order) {
+    final Color statusColor = orderStatusColor(order['status']);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -162,7 +170,7 @@ class OrderListScreen extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF556B2F),
+                      color: AppColors.primary,
                     ),
                   ),
                 ],

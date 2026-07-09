@@ -1,11 +1,19 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
+import '../widgets/kitchen_ticket_dialog.dart';
 
 class CartScreen extends StatefulWidget {
   final List<Map<String, dynamic>> cartItems;
+  final bool isAddingToExisting;
+  final String orderType;
+  final String tableNumber;
 
   const CartScreen({
     super.key,
     required this.cartItems,
+    required this.orderType,
+    required this.tableNumber,
+    this.isAddingToExisting = false,
   });
 
   @override
@@ -50,7 +58,7 @@ class _CartScreenState extends State<CartScreen> {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: const BoxDecoration(
-                      color: Color(0xFFF4F6F8),
+                      color: AppColors.background,
                       borderRadius: BorderRadius.only(
                         topLeft: Radius.circular(24),
                         topRight: Radius.circular(24),
@@ -75,7 +83,7 @@ class _CartScreenState extends State<CartScreen> {
                                 'RM ${menuItem['price'].toStringAsFixed(2)}',
                                 style: const TextStyle(
                                   fontSize: 16,
-                                  color: Color(0xFF556B2F),
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -108,7 +116,7 @@ class _CartScreenState extends State<CartScreen> {
                             ),
                             Container(
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF4F6F8),
+                                color: AppColors.background,
                                 borderRadius: BorderRadius.circular(30),
                               ),
                               child: Row(
@@ -188,7 +196,7 @@ class _CartScreenState extends State<CartScreen> {
                           decoration: InputDecoration(
                             hintText: '',
                             filled: true,
-                            fillColor: const Color(0xFFF4F6F8),
+                            fillColor: AppColors.background,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide.none,
@@ -231,7 +239,7 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF556B2F),
+                        backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () {
@@ -275,7 +283,7 @@ class _CartScreenState extends State<CartScreen> {
     return CheckboxListTile(
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      activeColor: const Color(0xFF556B2F),
+      activeColor: AppColors.primary,
       title: Text(
         title,
         style: const TextStyle(fontWeight: FontWeight.w500),
@@ -283,7 +291,7 @@ class _CartScreenState extends State<CartScreen> {
       subtitle: Text(
         price,
         style: TextStyle(
-          color: price.contains('+') ? const Color(0xFF556B2F) : Colors.grey,
+          color: price.contains('+') ? AppColors.primary : Colors.grey,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -327,7 +335,7 @@ class _CartScreenState extends State<CartScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF4F6F8),
+                                  color: AppColors.background,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -370,20 +378,20 @@ class _CartScreenState extends State<CartScreen> {
                                       Container(
                                         padding: const EdgeInsets.all(8),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFFFFBEB), // Light yellow
+                                          color: AppColors.warningBg, // Light yellow
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0x4DFFD500)), // 30% opacity yellow
+                                          border: Border.all(color: AppColors.warningIcon.withOpacity(0.3)), // 30% opacity yellow
                                         ),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.info_outline, size: 16, color: Color(0xFFD97706)),
+                                            const Icon(Icons.info_outline, size: 16, color: AppColors.warningIcon),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
                                                 remark,
                                                 style: const TextStyle(
                                                   fontSize: 13,
-                                                  color: Color(0xFF92400E),
+                                                  color: AppColors.warningText,
                                                   fontStyle: FontStyle.italic,
                                                 ),
                                               ),
@@ -400,7 +408,7 @@ class _CartScreenState extends State<CartScreen> {
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF556B2F),
+                                  color: AppColors.primary,
                                 ),
                               ),
                             ],
@@ -456,71 +464,43 @@ class _CartScreenState extends State<CartScreen> {
                       height: 56,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF556B2F),
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        onPressed: () {
-                          // Submit logic here
-                          showDialog(
-                            context: context,
-                            barrierDismissible: false,
-                            builder: (context) => AlertDialog(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const SizedBox(height: 20),
-                                  const Icon(
-                                    Icons.check_circle,
-                                    color: Color(0xFF556B2F),
-                                    size: 64,
-                                  ),
-                                  const SizedBox(height: 24),
-                                  const Text(
-                                    'Successfully Submitted',
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                    'Estimated Preparation Time: 15 mins',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 56,
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF556B2F),
-                                        foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(16),
-                                        ),
-                                      ),
-                                      onPressed: () {
-                                        // Pop dialog
-                                        Navigator.pop(context);
-                                        // Go back to home
-                                        Navigator.of(context).popUntil((route) => route.isFirst);
-                                      },
-                                      child: const Text('BACK TO HOME', style: TextStyle(fontWeight: FontWeight.bold)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                        onPressed: () async {
+                          if (widget.isAddingToExisting) {
+                            Navigator.pop(context, widget.cartItems);
+                            return;
+                          }
+
+                          final ticketItems = widget.cartItems.map((cartItem) {
+                            final menuItem = cartItem['item'];
+                            return {
+                              'name': menuItem['name'],
+                              'quantity': cartItem['quantity'],
+                              'modifiers': cartItem['modifiers'],
+                              'remark': cartItem['remark'],
+                            };
+                          }).toList();
+
+                          await showKitchenTicket(
+                            context,
+                            title: 'NEW ORDER TICKET',
+                            subtitle: '${widget.orderType} • Table ${widget.tableNumber}',
+                            items: ticketItems,
                           );
+
+                          if (context.mounted) {
+                            Navigator.of(context).popUntil((route) => route.isFirst);
+                          }
                         },
-                        child: const Text('SUBMIT ORDER TO KITCHEN', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(
+                          widget.isAddingToExisting ? 'ADD TO ORDER' : 'SUBMIT ORDER',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ],

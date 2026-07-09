@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'cartscreen.dart';
+import '../theme/app_colors.dart';
 
 class MenuScreen extends StatefulWidget {
   final String orderType;
   final String tableNumber;
+  final bool isAddingToExisting;
 
   const MenuScreen({
     super.key,
     required this.orderType,
     required this.tableNumber,
+    this.isAddingToExisting = false,
   });
 
   @override
@@ -94,7 +97,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4F6F8),
+                      color: AppColors.background,
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(24),
                         topRight: Radius.circular(24),
@@ -119,7 +122,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                 'RM ${item['price'].toStringAsFixed(2)}',
                                 style: const TextStyle(
                                   fontSize: 16,
-                                  color: Color(0xFF556B2F),
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -152,7 +155,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             ),
                             Container(
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF4F6F8),
+                                color: AppColors.background,
                                 borderRadius: BorderRadius.circular(30),
                               ),
                               child: Row(
@@ -232,7 +235,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           decoration: InputDecoration(
                             hintText: '',
                             filled: true,
-                            fillColor: const Color(0xFFF4F6F8),
+                            fillColor: AppColors.background,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide: BorderSide.none,
@@ -298,7 +301,7 @@ class _MenuScreenState extends State<MenuScreen> {
     return CheckboxListTile(
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
-      activeColor: const Color(0xFF556B2F),
+      activeColor: AppColors.primary,
       title: Text(
         title,
         style: const TextStyle(fontWeight: FontWeight.w500),
@@ -306,7 +309,7 @@ class _MenuScreenState extends State<MenuScreen> {
       subtitle: Text(
         price,
         style: TextStyle(
-          color: price.contains('+') ? const Color(0xFF556B2F) : Colors.grey,
+          color: price.contains('+') ? AppColors.primary : Colors.grey,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -358,9 +361,9 @@ class _MenuScreenState extends State<MenuScreen> {
                         _selectedCategory = category;
                       });
                     },
-                    selectedColor: const Color(0xFFFFD500),
+                    selectedColor: AppColors.primary,
                     labelStyle: TextStyle(
-                      color: isSelected ? const Color(0xFF2D3748) : Colors.grey[700],
+                      color: isSelected ? Colors.white : Colors.grey[700],
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -433,7 +436,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                   'RM ${item['price'].toStringAsFixed(2)}',
                                   style: const TextStyle(
                                     fontSize: 16,
-                                    color: Color(0xFF556B2F),
+                                    color: AppColors.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -444,10 +447,10 @@ class _MenuScreenState extends State<MenuScreen> {
                             width: 36,
                             height: 36,
                             decoration: const BoxDecoration(
-                              color: Color(0xFFFFD500),
+                              color: AppColors.primary,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.add, color: Color(0xFF2D3748)),
+                            child: const Icon(Icons.add, color: Colors.white),
                           ),
                         ],
                       ),
@@ -474,13 +477,21 @@ class _MenuScreenState extends State<MenuScreen> {
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
+                  onPressed: () async {
+                    final result = await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => CartScreen(cartItems: _cartItems),
+                        builder: (context) => CartScreen(
+                          cartItems: _cartItems,
+                          isAddingToExisting: widget.isAddingToExisting,
+                          orderType: widget.orderType,
+                          tableNumber: widget.tableNumber,
+                        ),
                       ),
                     );
+                    if (widget.isAddingToExisting && result != null && context.mounted) {
+                      Navigator.pop(context, result);
+                    }
                   },
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

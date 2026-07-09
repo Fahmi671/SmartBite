@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 
 class ReceiptScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -6,6 +7,17 @@ class ReceiptScreen extends StatefulWidget {
   final double amountPaid;
   final double changeDue;
   final List<Map<String, dynamic>>? selectedItems;
+  // True when reopened from an already-Paid order's detail screen, rather
+  // than reached live at the end of the payment flow — payment is not being
+  // completed again here, so the finish button's label and navigation
+  // differ slightly.
+  final bool isReview;
+  // False when paymentMethod/amountPaid/changeDue are a reconstructed guess
+  // rather than the transaction's real recorded values (there's no backend
+  // to look them up from) — hides the "Paid by ..." row rather than show
+  // possibly-wrong info. Real payment data (the live flow, or a specific
+  // entry from Payment History) leaves this true.
+  final bool showPaymentMethod;
 
   const ReceiptScreen({
     super.key,
@@ -14,6 +26,8 @@ class ReceiptScreen extends StatefulWidget {
     required this.amountPaid,
     required this.changeDue,
     this.selectedItems,
+    this.isReview = false,
+    this.showPaymentMethod = true,
   });
 
   @override
@@ -38,22 +52,25 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       return;
     }
 
+    final String message = widget.isReview
+        ? (_requireReceipt == true ? 'Receipt Sent' : 'Done')
+        : (_requireReceipt == true ? 'Payment Completed and Receipt Sent' : 'Payment Completed');
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_requireReceipt == true
-            ? 'Payment Completed and Receipt Sent'
-            : 'Payment Completed'),
-        backgroundColor: const Color(0xFF556B2F),
-      ),
+      SnackBar(content: Text(message), backgroundColor: AppColors.primary),
     );
 
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (widget.isReview) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Receipt'),
       ),
@@ -82,7 +99,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 24,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -138,26 +156,28 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                
-                // Payment Info
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Paid by ${widget.paymentMethod}', style: const TextStyle(color: Colors.grey)),
-                    if (widget.paymentMethod == 'Cash')
-                      Text('RM ${widget.amountPaid.toStringAsFixed(2)}', style: const TextStyle(color: Colors.grey)),
-                  ],
-                ),
-                if (widget.paymentMethod == 'Cash') ...[
-                  const SizedBox(height: 8),
+                if (widget.showPaymentMethod) ...[
+                  const SizedBox(height: 24),
+
+                  // Payment Info
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Change', style: TextStyle(color: Colors.grey)),
-                      Text('RM ${widget.changeDue.toStringAsFixed(2)}', style: const TextStyle(color: Colors.grey)),
+                      Text('Paid by ${widget.paymentMethod}', style: const TextStyle(color: Colors.grey)),
+                      if (widget.paymentMethod == 'Cash')
+                        Text('RM ${widget.amountPaid.toStringAsFixed(2)}', style: const TextStyle(color: Colors.grey)),
                     ],
                   ),
+                  if (widget.paymentMethod == 'Cash') ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Change', style: TextStyle(color: Colors.grey)),
+                        Text('RM ${widget.changeDue.toStringAsFixed(2)}', style: const TextStyle(color: Colors.grey)),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -185,8 +205,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     Expanded(
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: _requireReceipt == false ? const Color(0xFFF7FEE7) : Colors.white,
-                          side: BorderSide(color: _requireReceipt == false ? const Color(0xFF556B2F) : Colors.grey),
+                          backgroundColor: _requireReceipt == false ? AppColors.surfaceTint : Colors.white,
+                          side: BorderSide(color: _requireReceipt == false ? AppColors.primary : Colors.grey),
                         ),
                         onPressed: () => setState(() => _requireReceipt = false),
                         child: const Text('No'),
@@ -196,8 +216,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     Expanded(
                       child: OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: _requireReceipt == true ? const Color(0xFFF7FEE7) : Colors.white,
-                          side: BorderSide(color: _requireReceipt == true ? const Color(0xFF556B2F) : Colors.grey),
+                          backgroundColor: _requireReceipt == true ? AppColors.surfaceTint : Colors.white,
+                          side: BorderSide(color: _requireReceipt == true ? AppColors.primary : Colors.grey),
                         ),
                         onPressed: () => setState(() => _requireReceipt = true),
                         child: const Text('Yes'),
@@ -213,7 +233,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     decoration: InputDecoration(
                       hintText: 'Customer Email Address',
                       filled: true,
-                      fillColor: const Color(0xFFF4F6F8),
+                      fillColor: AppColors.background,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
@@ -245,7 +265,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 height: 56,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF556B2F),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -253,7 +273,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   ),
                   onPressed: _finish,
                   child: Text(
-                    _requireReceipt == true ? 'SEND & COMPLETED' : 'COMPLETED',
+                    widget.isReview
+                        ? (_requireReceipt == true ? 'SEND EMAIL' : 'DONE')
+                        : (_requireReceipt == true ? 'SEND & COMPLETED' : 'COMPLETED'),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),

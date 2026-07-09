@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'receipt_screen.dart';
+import '../theme/app_colors.dart';
 
 class PaymentConfirmationScreen extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -84,7 +85,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -98,7 +99,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2D3748),
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
@@ -127,11 +128,11 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF556B2F), width: 2),
+                  borderSide: const BorderSide(color: AppColors.primary, width: 2),
                 ),
               ),
             ),
@@ -148,7 +149,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: _change < 0 ? Colors.red : const Color(0xFF556B2F),
+                    color: _change < 0 ? Colors.red : AppColors.primary,
                   ),
                 ),
               ],
@@ -159,7 +160,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [
@@ -194,7 +195,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
           height: 56,
           child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF556B2F),
+              backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
