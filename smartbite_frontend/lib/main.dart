@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'screens/login_screen.dart';
-import 'theme/app_colors.dart';
+import 'package:smartbite_waiter/screens/Auth/login.dart';
+import 'package:smartbite_waiter/theme/app_colors.dart';
 
 void main() {
   runApp(const SmartBiteWaiterApp());

@@ -2,48 +2,70 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, HasApiTokens, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
+    protected $table = 'User';
+
+    protected $primaryKey = 'User_ID';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    public $timestamps = false;
+
+    // Mass assignable attributes.
     protected $fillable = [
-        'name',
-        'email',
-        'password',
+        'User_ID',
+        'User_FullName',
+        'User_PhoneNumber',
+        'User_Password',
+        'User_Role',
+        'User_Status',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
+    // Hidden from serialization.
     protected $hidden = [
-        'password',
-        'remember_token',
+        'User_Password',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    // Attribute casts.
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'User_Password' => 'hashed',
         ];
+    }
+
+    /**
+     * The password column used by the auth guard is User_Password, not the default "password".
+     */
+    public function getAuthPasswordName(): string
+    {
+        return 'User_Password';
+    }
+
+    public function manager()
+    {
+        return $this->hasOne(Manager::class, 'User_ID', 'User_ID');
+    }
+
+    public function waiter()
+    {
+        return $this->hasOne(Waiter::class, 'User_ID', 'User_ID');
+    }
+
+    public function kitchenStaff()
+    {
+        return $this->hasOne(KitchenStaff::class, 'User_ID', 'User_ID');
     }
 }

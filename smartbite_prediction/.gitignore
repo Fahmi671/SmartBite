@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+model/data/
+model/xgboost_model.pkl
+.env

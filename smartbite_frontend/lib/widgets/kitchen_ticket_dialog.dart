@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/utils/ticket_format.dart';
 
-// A visual stand-in for the kitchen thermal printer ticket. Shown after
-// SUBMIT ORDER (new order), and after SAVE CHANGES on an Open order
-// (add-on ticket for new items, correction slip labelled Update/Cancel for
-// edited/removed items) so the waiter can see exactly what was sent to the
-// kitchen before dismissing it with the close button.
+// Shows a dialog previewing what was sent to the kitchen printer.
 Future<void> showKitchenTicket(
   BuildContext context, {
   required String title,
@@ -63,11 +60,17 @@ class _KitchenTicketCard extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, letterSpacing: 1.0),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   subtitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatPrintedAt(DateTime.now()),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
                 ),
@@ -81,7 +84,7 @@ class _KitchenTicketCard extends StatelessWidget {
                 const Text(
                   'Sent to kitchen printer',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey, fontSize: 12, fontStyle: FontStyle.italic),
+                  style: TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic),
                 ),
               ],
             ),
@@ -122,17 +125,22 @@ class _TicketLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${item['quantity']}x', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('${item['quantity']}x', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item['name'], style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (modifiers.isNotEmpty)
-                  Text(modifiers.join(', '), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                Text(item['name'], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ...modifiers.map((m) => Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text('• $m', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                    )),
                 if (remark.isNotEmpty)
-                  Text('Note: $remark', style: const TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('Note: $remark', style: const TextStyle(fontSize: 13, color: Colors.grey, fontStyle: FontStyle.italic)),
+                  ),
               ],
             ),
           ),
@@ -140,15 +148,15 @@ class _TicketLine extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: (label == 'CANCEL' ? Colors.red : Colors.orange).withOpacity(0.1),
+                color: _labelColor(label).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: label == 'CANCEL' ? Colors.red : Colors.orange[800],
+                  color: _labelColor(label),
                 ),
               ),
             ),
@@ -156,6 +164,28 @@ class _TicketLine extends StatelessWidget {
       ),
     );
   }
+
+  Color _labelColor(String label) {
+    switch (label) {
+      case 'CANCEL':
+        return Colors.red;
+      case 'ADD-ON':
+        return Colors.green[700]!;
+      default:
+        return Colors.orange[800]!;
+    }
+  }
+}
+
+// Builds the Order ID / Type / Table info block shown under a ticket's title.
+String buildTicketInfo({
+  required String orderId,
+  required String orderType,
+  required String tableNumber,
+}) {
+  final lines = ['Order $orderId', orderType];
+  if (orderType == 'Dine-in') lines.add('Table $tableNumber');
+  return lines.join('\n');
 }
 
 class _DashedDivider extends StatelessWidget {

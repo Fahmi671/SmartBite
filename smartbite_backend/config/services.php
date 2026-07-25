@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'fastapi' => [
+        // External XGBoost demand-prediction service. Not deployed in this
+        // environment — left unset so PredictionService correctly falls
+        // through to the E1 API Connection Failure path when called without
+        // a configured URL, exactly like a genuinely offline service would.
+        'url' => env('FASTAPI_URL'),
+    ],
+
 ];

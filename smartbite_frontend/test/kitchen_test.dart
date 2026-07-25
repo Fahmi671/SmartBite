@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:smartbite_waiter/main.dart';
-import 'package:smartbite_waiter/screens/kitchen/kitchen_home_screen.dart';
-import 'package:smartbite_waiter/screens/kitchen/menu_availability_screen.dart';
-import 'package:smartbite_waiter/screens/kitchen/opening_stock_screen.dart';
-import 'package:smartbite_waiter/screens/kitchen/closing_stock_screen.dart';
-import 'package:smartbite_waiter/screens/kitchen/log_waste_screen.dart';
+import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
+import 'package:smartbite_waiter/screens/Menu/ks_menu.dart';
+import 'package:smartbite_waiter/screens/Ingredient/ks_opening_stock.dart';
+import 'package:smartbite_waiter/screens/Ingredient/ks_closing_stock.dart';
+import 'package:smartbite_waiter/screens/Ingredient/ks_log_waste.dart';
 
 void main() {
-  testWidgets('Login: selecting Kitchen Staff routes to KitchenHomeScreen', (WidgetTester tester) async {
-    await tester.pumpWidget(const SmartBiteWaiterApp());
+  // Login now calls the real /api/login endpoint (see AuthService), so it
+  // can't be driven through the login form in a widget test without a live
+  // server or a mocked http client — neither exists here. This test instead
+  // covers what login navigates to once AuthService reports role Kitchen
+  // Staff, matching the pattern used by the rest of this file.
+  testWidgets('KitchenHomeScreen shows its two main actions', (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: KitchenHomeScreen()));
 
-    await tester.tap(find.text('Kitchen Staff'));
-    await tester.pump();
-    await tester.tap(find.text('LOGIN'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(KitchenHomeScreen), findsOneWidget);
     expect(find.text('Menu Availability'), findsOneWidget);
     expect(find.text('Ingredient Stock'), findsOneWidget);
   });
@@ -85,7 +83,7 @@ void main() {
 
   testWidgets('Log Waste: a zero quantity is rejected, a valid one updates the running total', (WidgetTester tester) async {
     final ingredients = [
-      {'name': 'Tomato', 'unit': 'kg', 'previousClosing': 5.0, 'openingQty': 5.0, 'closingQty': null, 'restockToday': 0.0, 'wasteToday': 0.0},
+      {'id': 'ING001', 'name': 'Tomato', 'unit': 'kg', 'previousClosing': 5.0, 'openingQty': 5.0, 'closingQty': null, 'restockToday': 0.0, 'wasteToday': 0.0},
     ];
 
     await tester.pumpWidget(MaterialApp(home: LogWasteScreen(ingredients: ingredients)));

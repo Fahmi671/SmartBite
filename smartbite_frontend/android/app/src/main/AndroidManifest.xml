@@ -1,4 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Kitchen Staff's Bluetooth thermal printer. Legacy permissions are
+         needed on Android <=11; BLUETOOTH_CONNECT/SCAN are the Android 12+
+         runtime-granted ones (requested at runtime via permission_handler,
+         not just declared here). neverForLocation on SCAN means we don't
+         need to also request location just to look at paired devices. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <application
         android:label="smartbite_waiter"
         android:name="${applicationName}"

@@ -1,87 +1,71 @@
 <?php
 
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DemandPredictionController;
+use App\Http\Controllers\IngredientController;
+use App\Http\Controllers\MenuItemController;
+use App\Http\Controllers\ModifierController;
+use App\Http\Controllers\QrPaymentController;
+use App\Http\Controllers\SalesAnalyticsController;
+use App\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('auth.login');
-});
+    return view('Auth.ManagerLogin');
+})->name('login');
 
-Route::get('/dashboard', function () {
-    return view('home.managerhomepage');
-});
+Route::post('/login', [AuthController::class, 'login']);
+Route::post('/logout', [AuthController::class, 'logout']);
 
-Route::get('/analytics', function () {
-    return view('analytics.dashboard');
-});
+// Every Manager page below requires an active session (redirects to the
+// login page otherwise) and is marked non-cacheable, so the browser's back
+// button can't show a stale authenticated page after logout.
+Route::middleware(['auth', 'no-cache'])->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index']);
 
-Route::get('/qrimage', function () {
-    return view('home.qrimage');
-});
+    Route::get('/analytics', [SalesAnalyticsController::class, 'index']);
 
-Route::get('/menu/listmenuitem', function () {
-    return view('menu.listmenuitem');
-});
+    Route::get('/qrimage', [QrPaymentController::class, 'show']);
+    Route::post('/qrimage', [QrPaymentController::class, 'store']);
 
-Route::get('/menu/additem', function () {
-    return view('menu.additem');
-});
+    Route::get('/menu/listmenuitem', [MenuItemController::class, 'index']);
+    Route::get('/menu/additem', [MenuItemController::class, 'create']);
+    Route::post('/menu/additem', [MenuItemController::class, 'store']);
+    Route::get('/menu/viewmenuitem/{id}', [MenuItemController::class, 'show']);
+    Route::get('/menu/editmenuitem/{id}', [MenuItemController::class, 'edit']);
+    Route::post('/menu/editmenuitem/{id}', [MenuItemController::class, 'update']);
+    Route::post('/menu/viewmenuitem/{id}/delete', [MenuItemController::class, 'destroy']);
 
-Route::get('/menu/viewmenuitem', function () {
-    return view('menu.viewmenuitem');
-});
+    Route::get('/menu/listcategory', [CategoryController::class, 'index']);
+    Route::get('/menu/addcategory', [CategoryController::class, 'create']);
+    Route::post('/menu/addcategory', [CategoryController::class, 'store']);
+    Route::get('/menu/editcategory/{id}', [CategoryController::class, 'edit']);
+    Route::post('/menu/editcategory/{id}', [CategoryController::class, 'update']);
+    Route::post('/menu/editcategory/{id}/delete', [CategoryController::class, 'destroy']);
 
-Route::get('/menu/editmenuitem', function () {
-    return view('menu.editmenuitem');
-});
+    Route::get('/menu/listmodifiers', [ModifierController::class, 'index']);
+    Route::get('/menu/addmodifier', [ModifierController::class, 'create']);
+    Route::post('/menu/addmodifier', [ModifierController::class, 'store']);
+    Route::get('/menu/editmodifier/{id}', [ModifierController::class, 'edit']);
+    Route::post('/menu/editmodifier/{id}', [ModifierController::class, 'update']);
+    Route::post('/menu/editmodifier/{id}/delete', [ModifierController::class, 'destroy']);
 
-Route::get('/menu/listcategory', function () {
-    return view('menu.listcategory');
-});
+    Route::get('/staff/listofstaffaccount', [StaffAccountController::class, 'index']);
+    Route::get('/staff/addstaffaccount', [StaffAccountController::class, 'create']);
+    Route::post('/staff/addstaffaccount', [StaffAccountController::class, 'store']);
+    Route::get('/staff/editstaffaccount/{id}', [StaffAccountController::class, 'edit']);
+    Route::post('/staff/editstaffaccount/{id}', [StaffAccountController::class, 'update']);
+    Route::post('/staff/editstaffaccount/{id}/delete', [StaffAccountController::class, 'destroy']);
 
-Route::get('/menu/addcategory', function () {
-    return view('menu.addcategory');
-});
+    Route::get('/inventory/listinventory', [IngredientController::class, 'index']);
+    Route::get('/inventory/addingredient', [IngredientController::class, 'create']);
+    Route::post('/inventory/addingredient', [IngredientController::class, 'store']);
+    Route::get('/inventory/editingredient/{id}', [IngredientController::class, 'edit']);
+    Route::post('/inventory/editingredient/{id}', [IngredientController::class, 'update']);
+    Route::post('/inventory/editingredient/{id}/delete', [IngredientController::class, 'destroy']);
 
-Route::get('/menu/editcategory', function () {
-    return view('menu.editcategory');
-});
-
-Route::get('/menu/listmodifiers', function () {
-    return view('menu.listmodifiers');
-});
-
-Route::get('/menu/addmodifier', function () {
-    return view('menu.addmodifier');
-});
-
-Route::get('/menu/editmodifier', function () {
-    return view('menu.editmodifier');
-});
-
-Route::get('/staff/listofstaffaccount', function () {
-    return view('staff.listofstaffaccount');
-});
-
-Route::get('/staff/addstaffaccount', function () {
-    return view('staff.addstaffaccount');
-});
-
-Route::get('/staff/editstaffaccount', function () {
-    return view('staff.editstaffaccount');
-});
-
-Route::get('/inventory/listinventory', function () {
-    return view('inventory.listinventory');
-});
-
-Route::get('/inventory/addingredient', function () {
-    return view('inventory.addingredient');
-});
-
-Route::get('/inventory/editingredient', function () {
-    return view('inventory.editingredient');
-});
-
-Route::get('/prediction/demandprediction', function () {
-    return view('prediction.demandprediction');
+    Route::get('/prediction/demandprediction', [DemandPredictionController::class, 'index']);
+    Route::post('/prediction/demandprediction/generate', [DemandPredictionController::class, 'generate']);
 });

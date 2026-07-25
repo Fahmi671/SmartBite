@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+import 'package:smartbite_waiter/services/kitchen_service.dart';
+import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/theme/app_colors.dart';
+
+class ClosingStockScreen extends StatefulWidget {
+  final List<Map<String, dynamic>> ingredients;
+
+  const ClosingStockScreen({super.key, required this.ingredients});
+
+  @override
+  State<ClosingStockScreen> createState() => _ClosingStockScreenState();
+}
+
+class _ClosingStockScreenState extends State<ClosingStockScreen> {
+  late final List<TextEditingController> _controllers;
+  late final List<String?> _errors;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = widget.ingredients
+        .map((ingredient) => TextEditingController(
+              text: ingredient['closingQty'] != null ? ingredient['closingQty'].toString() : '',
+            ))
+        .toList();
+    _errors = List<String?>.filled(widget.ingredients.length, null);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _saveClosingStock() async {
+    bool hasError = false;
+    final List<double> parsedValues = [];
+
+    for (int i = 0; i < widget.ingredients.length; i++) {
+      final ingredient = widget.ingredients[i];
+      final double opening = (ingredient['openingQty'] as num).toDouble();
+      final double restock = (ingredient['restockToday'] as num).toDouble();
+      final value = double.tryParse(_controllers[i].text);
+
+      // Reject negative values or values above opening + restock.
+      if (value == null || value < 0 || value > opening + restock) {
+        _errors[i] = 'Must be between 0 and ${(opening + restock).toStringAsFixed(1)}';
+        hasError = true;
+        parsedValues.add(0);
+      } else {
+        _errors[i] = null;
+        parsedValues.add(value);
+      }
+    }
+
+    setState(() {});
+
+    if (hasError) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fix the highlighted quantities before saving')),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      // Server recomputes consumption from its own stored values.
+      final consumption = await KitchenService.saveClosing([
+        for (int i = 0; i < widget.ingredients.length; i++)
+          {'ingredient_id': widget.ingredients[i]['id'], 'quantity': parsedValues[i]},
+      ]);
+
+      final buffer = StringBuffer();
+      for (int i = 0; i < widget.ingredients.length; i++) {
+        final ingredient = widget.ingredients[i];
+        ingredient['closingQty'] = parsedValues[i];
+
+        final consumed = consumption[ingredient['id']] ?? 0.0;
+        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(1)} ${ingredient['unit']} consumed');
+      }
+
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Closing Stock Saved'),
+          content: SingleChildScrollView(child: Text(buffer.toString().trim())),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } on OrderServiceException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Closing Stock'),
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: widget.ingredients.length,
+        itemBuilder: (context, index) {
+          final ingredient = widget.ingredients[index];
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ingredient['name'],
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                        Text(
+                          'Opening ${ingredient['openingQty']} + Restock ${ingredient['restockToday']} ${ingredient['unit']}',
+                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 1,
+                    child: TextField(
+                      controller: _controllers[index],
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(
+                        labelText: 'Closing Qty',
+                        errorText: _errors[index],
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(color: Color(0x0A000000), blurRadius: 10, offset: Offset(0, -5)),
+          ],
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: _submitting ? null : _saveClosingStock,
+            child: _submitting
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                  )
+                : const Text('SAVE CLOSING STOCK', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ),
+    );
+  }
+}
