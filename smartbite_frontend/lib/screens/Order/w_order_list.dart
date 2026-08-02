@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Order/w_order_details.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
-import 'package:smartbite_waiter/utils/order_status.dart';
 
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({super.key});
@@ -137,8 +136,18 @@ class _OrderListScreenState extends State<OrderListScreen> {
     );
   }
 
+  Color _orderStatusColor(String status) {
+    switch (status) {
+      case 'Paid':
+        return AppColors.statusPaid;
+      case 'Open':
+      default:
+        return AppColors.statusOpen;
+    }
+  }
+
   Widget _buildOrderCard(BuildContext context, Map<String, dynamic> order) {
-    final Color statusColor = orderStatusColor(order['status']);
+    final Color statusColor = _orderStatusColor(order['status']);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

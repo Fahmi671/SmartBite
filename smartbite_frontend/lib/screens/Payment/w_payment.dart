@@ -14,7 +14,7 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen> {
   String _paymentMethod = 'Cash'; // Cash or QR
   bool _isSplitPayment = false;
-  Map<String, int> _selectedQuantities = {};
+  final Map<String, int> _selectedQuantities = {};
 
   @override
   void initState() {
@@ -166,7 +166,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           _isSplitPayment = value;
                         });
                       },
-                      activeColor: AppColors.primary,
+                      activeThumbColor: AppColors.primary,
                     ),
                   ],
                 ),

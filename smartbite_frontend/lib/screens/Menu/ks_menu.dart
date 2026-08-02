@@ -172,7 +172,7 @@ class _MenuAvailabilityScreenState extends State<MenuAvailabilityScreen> {
                               ),
                               trailing: Switch(
                                 value: available,
-                                activeColor: AppColors.primary,
+                                activeThumbColor: AppColors.primary,
                                 onChanged: (_) => _toggleAvailability(item),
                               ),
                             ),

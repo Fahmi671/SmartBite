@@ -8,11 +8,11 @@ import 'package:smartbite_waiter/screens/Ingredient/ks_closing_stock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_log_waste.dart';
 
 void main() {
-  // Login now calls the real /api/login endpoint (see AuthService), so it
+  // Login now calls the real /api/login endpoint (see login.dart), so it
   // can't be driven through the login form in a widget test without a live
   // server or a mocked http client — neither exists here. This test instead
-  // covers what login navigates to once AuthService reports role Kitchen
-  // Staff, matching the pattern used by the rest of this file.
+  // covers what login navigates to once the account's role comes back as
+  // Kitchen Staff, matching the pattern used by the rest of this file.
   testWidgets('KitchenHomeScreen shows its two main actions', (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: KitchenHomeScreen()));
 

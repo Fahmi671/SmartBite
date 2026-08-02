@@ -44,32 +44,41 @@ def health():
     return {"status": "ok", "model_loaded": model is not None}
 
 
+def append_tomorrow_placeholder(records: list, ingredient_id: str) -> list:
+    """Adds an empty row for the day after the given history, so engineer_features()
+    computes tomorrow's own calendar/lag features — that's the row we predict on."""
+    latest_known_date = max(pd.to_datetime(r["date"]) for r in records)
+    tomorrow = latest_known_date + pd.Timedelta(days=1)
+    records.append({
+        "ingredient_id": ingredient_id,
+        "date": tomorrow.strftime("%Y-%m-%d"),
+        "quantity": float("nan"),
+    })
+    return records
+
+
+def average_of_history(history: List[ConsumptionRecord]) -> float:
+    return sum(r.quantity for r in history) / len(history)
+
+
 @app.post("/predict", response_model=PredictionResponse)
 def predict(request: PredictionRequest):
     if not request.history:
         return PredictionResponse(ingredient_id=request.ingredient_id, predicted_quantity=0.0)
 
     records = [r.model_dump() for r in request.history]
-
-    # Append a placeholder row for the day after the history so
-    # engineer_features() computes that day's own features to predict on.
-    target_date = max(pd.to_datetime(r["date"]) for r in records) + pd.Timedelta(days=1)
-    records.append({
-        "ingredient_id": request.ingredient_id,
-        "date": target_date.strftime("%Y-%m-%d"),
-        "quantity": float("nan"),
-    })
+    records = append_tomorrow_placeholder(records, request.ingredient_id)
 
     df = pd.DataFrame(records)
     df = engineer_features(df)
-    latest = df.sort_values("date").iloc[-1]
+    tomorrow_row = df.sort_values("date").iloc[-1]
 
-    # Not enough history for lag features: fall back to a plain average.
-    if model is None or pd.isna(latest[FEATURE_COLUMNS]).any():
-        avg = sum(r.quantity for r in request.history) / len(request.history)
+    # Not enough history for lag features, or no trained model yet: fall back to a plain average.
+    if model is None or pd.isna(tomorrow_row[FEATURE_COLUMNS]).any():
+        avg = average_of_history(request.history)
         return PredictionResponse(ingredient_id=request.ingredient_id, predicted_quantity=round(avg, 2))
 
-    features = latest[FEATURE_COLUMNS].to_frame().T.astype(float)
+    features = tomorrow_row[FEATURE_COLUMNS].to_frame().T.astype(float)
     predicted = float(model.predict(features)[0])
 
     # Clamp to 0 since consumption can't be negative.

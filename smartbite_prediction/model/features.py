@@ -55,10 +55,11 @@ def _fetch_holidays_for_year(year: int) -> dict:
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 data = json.loads(response.read())
-            for h in data["response"]["holidays"]:
-                category = next((_TYPE_TO_CATEGORY[t] for t in h.get("type", []) if t in _TYPE_TO_CATEGORY), None)
+            for holiday in data["response"]["holidays"]:
+                # A holiday can list multiple types; the first one we recognize wins.
+                category = _category_for_holiday(holiday.get("type", []))
                 if category:
-                    result[category].add(h["date"]["iso"])
+                    result[category].add(holiday["date"]["iso"])
         except (urllib.error.URLError, urllib.error.HTTPError, KeyError, TimeoutError):
             pass  # API unreachable/rate-limited — treat the year as having no known holidays.
 
@@ -66,13 +67,47 @@ def _fetch_holidays_for_year(year: int) -> dict:
     return result
 
 
-def _fill_calendar_gaps(group: pd.DataFrame) -> pd.DataFrame:
+def _category_for_holiday(types: list[str]) -> str | None:
+    """Returns 'public_holiday'/'commercial_observance' for the first recognized type, else None."""
+    for holiday_type in types:
+        if holiday_type in _TYPE_TO_CATEGORY:
+            return _TYPE_TO_CATEGORY[holiday_type]
+    return None
+
+
+def _is_public_holiday(date: pd.Timestamp) -> bool:
+    return date.strftime("%Y-%m-%d") in _fetch_holidays_for_year(date.year)["public_holiday"]
+
+
+def _is_commercial_observance(date: pd.Timestamp) -> bool:
+    return date.strftime("%Y-%m-%d") in _fetch_holidays_for_year(date.year)["commercial_observance"]
+
+
+def _is_payday_period(day_of_month: int) -> bool:
+    # Malaysian salaries typically pay around the 25th — people tend to
+    # dine out more in the days just before and after payday.
+    return day_of_month >= 25 or day_of_month <= 5
+
+
+def _fill_calendar_gaps(one_ingredient_rows: pd.DataFrame) -> pd.DataFrame:
     """Inserts a NaN-quantity row for any date with no log at all, within one ingredient's own date range."""
-    full_range = pd.date_range(group["date"].min(), group["date"].max(), freq="D")
-    group = group.set_index("date").reindex(full_range)
-    group.index.name = "date"
-    group["ingredient_id"] = group["ingredient_id"].ffill().bfill()
-    return group.reset_index()
+    full_range = pd.date_range(one_ingredient_rows["date"].min(), one_ingredient_rows["date"].max(), freq="D")
+    filled = one_ingredient_rows.set_index("date").reindex(full_range)
+    filled.index.name = "date"
+    filled["ingredient_id"] = filled["ingredient_id"].ffill().bfill()
+    return filled.reset_index()
+
+
+def _rolling_mean_last_7_days(quantities: pd.Series) -> pd.Series:
+    # shift(1) excludes today, so this feature never "sees" the answer it's predicting.
+    # min_periods=4 (rather than the default, which requires all 7 days present) means
+    # a day or two with no logged quantity within the window doesn't blank out the
+    # whole feature — it's still computed over whatever real days are known.
+    return quantities.shift(1).rolling(window=7, min_periods=4).mean()
+
+
+def _rolling_std_last_7_days(quantities: pd.Series) -> pd.Series:
+    return quantities.shift(1).rolling(window=7, min_periods=4).std()
 
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -81,48 +116,33 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["date"] = pd.to_datetime(df["date"])
     df = df.sort_values(["ingredient_id", "date"]).reset_index(drop=True)
 
-    # A day with no logged Closing entry at all would otherwise just be
-    # absent as a row — but lag_7/rolling_mean_7 below are computed by row
-    # position, so a missing row quietly makes "7 rows back" drift away from
-    # "7 calendar days back" as gaps accumulate. Filling the gap explicitly
-    # (as an unknown quantity, not a guessed one) keeps every lag/rolling
-    # feature calendar-accurate regardless of how logging was skipped.
+    # Step 1: fill in any missing days so lag/rolling features stay calendar-accurate.
+    # A day with no logged Closing entry at all would otherwise just be absent as a
+    # row — but lag_7/rolling_mean_7 below are computed by row position, so a missing
+    # row quietly makes "7 rows back" drift away from "7 calendar days back" as gaps
+    # accumulate. Filling the gap explicitly (as an unknown quantity, not a guessed
+    # one) keeps every lag/rolling feature calendar-accurate regardless of how
+    # logging was skipped.
     df = df.groupby("ingredient_id", group_keys=False).apply(_fill_calendar_gaps)
     df = df.reset_index(drop=True)
 
+    # Step 2: calendar features.
     df["day_of_week"] = df["date"].dt.dayofweek
     df["is_weekend"] = df["day_of_week"].isin(KELANTAN_WEEKEND_DAYS).astype(int)
+    df["is_public_holiday"] = df["date"].apply(_is_public_holiday).astype(int)
+    df["is_commercial_observance"] = df["date"].apply(_is_commercial_observance).astype(int)
+    df["is_payday_period"] = df["date"].dt.day.apply(_is_payday_period).astype(int)
 
-    date_str = df["date"].dt.strftime("%Y-%m-%d")
-    df["is_public_holiday"] = [
-        d in _fetch_holidays_for_year(y)["public_holiday"] for d, y in zip(date_str, df["date"].dt.year)
-    ]
-    df["is_public_holiday"] = df["is_public_holiday"].astype(int)
-    df["is_commercial_observance"] = [
-        d in _fetch_holidays_for_year(y)["commercial_observance"] for d, y in zip(date_str, df["date"].dt.year)
-    ]
-    df["is_commercial_observance"] = df["is_commercial_observance"].astype(int)
+    # Step 3: lag features — this ingredient's own quantity from 1/7/14 days ago.
+    # Grouped per ingredient so groups don't bleed into each other.
+    quantities_by_ingredient = df.groupby("ingredient_id")["quantity"]
+    df["lag_1"] = quantities_by_ingredient.shift(1)
+    df["lag_7"] = quantities_by_ingredient.shift(7)
+    df["lag_14"] = quantities_by_ingredient.shift(14)
 
-    # Flags dates in the payday-adjacent window (25th to 5th of next month).
-    df["is_payday_period"] = df["date"].dt.day.isin(list(range(25, 32)) + list(range(1, 6))).astype(int)
-
-    # Lag features per ingredient, so groups don't bleed into each other.
-    grouped = df.groupby("ingredient_id")["quantity"]
-    df["lag_1"] = grouped.shift(1)
-    df["lag_7"] = grouped.shift(7)
-    df["lag_14"] = grouped.shift(14)
-
-    # Rolling mean/std of the past 7 days (excludes today) — std captures
-    # how volatile/predictable this ingredient's recent demand has been.
-    # min_periods=4 (rather than the default, which requires all 7 days
-    # present) means a day or two with no logged quantity within the window
-    # doesn't blank out the whole feature — it's still computed over
-    # whatever real days are actually known within that 7-day span.
-    df["rolling_mean_7"] = df.groupby("ingredient_id")["quantity"].transform(
-        lambda s: s.shift(1).rolling(7, min_periods=4).mean()
-    )
-    df["rolling_std_7"] = df.groupby("ingredient_id")["quantity"].transform(
-        lambda s: s.shift(1).rolling(7, min_periods=4).std()
-    ).fillna(0.0)
+    # Step 4: rolling mean/std of the past 7 days — std captures how
+    # volatile/predictable this ingredient's recent demand has been.
+    df["rolling_mean_7"] = df.groupby("ingredient_id")["quantity"].transform(_rolling_mean_last_7_days)
+    df["rolling_std_7"] = df.groupby("ingredient_id")["quantity"].transform(_rolling_std_last_7_days).fillna(0.0)
 
     return df

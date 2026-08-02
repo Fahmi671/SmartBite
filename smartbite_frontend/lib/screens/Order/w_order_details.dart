@@ -4,7 +4,6 @@ import 'package:smartbite_waiter/screens/Order/w_menu.dart';
 import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
-import 'package:smartbite_waiter/utils/order_status.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 import 'package:smartbite_waiter/widgets/kitchen_ticket_dialog.dart';
 
@@ -75,6 +74,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         _loadError = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  Color _orderStatusColor(String status) {
+    switch (status) {
+      case 'Paid':
+        return AppColors.statusPaid;
+      case 'Open':
+      default:
+        return AppColors.statusOpen;
     }
   }
 
@@ -542,7 +551,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
-                            color: orderStatusColor(_order!['OrderStatus']),
+                            color: _orderStatusColor(_order!['OrderStatus']),
                           ),
                         ),
                       ],
