@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
@@ -119,6 +119,8 @@ class CategoryController extends Controller
 
     private function nextCategoryId(): string
     {
-        return SequentialId::next('category_id_seq', 'CAT', 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['category_id_seq'])->n;
+
+        return 'CAT'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 }

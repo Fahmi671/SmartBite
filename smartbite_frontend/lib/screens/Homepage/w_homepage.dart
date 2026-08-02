@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Order/w_order_setup.dart';
 import 'package:smartbite_waiter/screens/Order/w_order_list.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
-import 'package:smartbite_waiter/services/auth_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -84,7 +84,7 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.logout, color: Colors.white),
                       tooltip: 'Log Out',
                       onPressed: () async {
-                        await AuthService.logout();
+                        await ApiClient.logout();
                         if (!context.mounted) return;
                         Navigator.pushReplacement(
                           context,

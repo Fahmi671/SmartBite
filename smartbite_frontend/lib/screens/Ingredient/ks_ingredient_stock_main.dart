@@ -3,7 +3,7 @@ import 'package:smartbite_waiter/screens/Ingredient/ks_opening_stock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_closing_stock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_log_restock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_log_waste.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class IngredientStockHubScreen extends StatefulWidget {
@@ -25,8 +25,13 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
     _ingredientsFuture = _load();
   }
 
+  Future<List<Map<String, dynamic>>> _fetchIngredients() async {
+    final response = await ApiClient.get('/ingredients');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
+  }
+
   Future<List<Map<String, dynamic>>> _load() async {
-    final raw = await KitchenService.fetchIngredients();
+    final raw = await _fetchIngredients();
     _ingredients = raw.map((ing) {
       final previousClosing = double.tryParse(ing['previousClosing']?.toString() ?? '') ?? 0.0;
       final loggedOpening = ing['openingQty'] != null ? double.tryParse(ing['openingQty'].toString()) : null;

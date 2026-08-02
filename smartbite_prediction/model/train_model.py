@@ -7,11 +7,22 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, mean_squared_error
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
 from xgboost import XGBRegressor
 
 # Allow importing features.py when run directly as a script.
 sys.path.insert(0, str(Path(__file__).parent))
-from features import FEATURE_COLUMNS, engineer_features  # noqa: E402
+from features import FEATURE_COLUMNS, KELANTAN_WEEKEND_DAYS, engineer_features  # noqa: E402
+
+# Small grid, shallow trees — deep trees overfit fast on a small restaurant's
+# tabular data. Searched with GridSearchCV/TimeSeriesSplit rather than fixed
+# values, so each fold's validation rows are always chronologically after its
+# training rows (ordinary k-fold CV would leak future rows into training).
+_PARAM_GRID = {
+    "max_depth": [2, 3, 4],
+    "n_estimators": [100, 200],
+    "learning_rate": [0.05, 0.1],
+}
 
 DATA_PATH = Path(__file__).parent / "data" / "consumption_history.csv"
 MODEL_PATH = Path(__file__).parent / "xgboost_model.pkl"
@@ -29,7 +40,7 @@ def generate_synthetic_data(days: int = 120, ingredients=None) -> pd.DataFrame:
     for idx, ingredient_id in enumerate(ingredients):
         base = 3.0 + idx * 1.5  # each ingredient has a different baseline usage rate
         for current_date in dates:
-            weekend_bump = 1.4 if current_date.dayofweek in (5, 6) else 1.0
+            weekend_bump = 1.4 if current_date.dayofweek in KELANTAN_WEEKEND_DAYS else 1.0
             noise = rng.normal(0, base * 0.15)
             quantity = max(round(base * weekend_bump + noise, 2), 0.0)
             rows.append({
@@ -78,8 +89,24 @@ def main():
     X_train, y_train = train_df[FEATURE_COLUMNS], train_df["quantity"]
     X_test, y_test = test_df[FEATURE_COLUMNS], test_df["quantity"]
 
-    model = XGBRegressor(n_estimators=200, max_depth=4, learning_rate=0.1)
-    model.fit(X_train, y_train)
+    # Need enough rows for at least 2 CV folds with a sane amount per fold;
+    # too little training data to cross-validate meaningfully falls back to
+    # one reasonable fixed configuration instead of erroring out.
+    n_splits = min(3, len(train_df) // 30)
+    if n_splits >= 2:
+        search = GridSearchCV(
+            XGBRegressor(),
+            _PARAM_GRID,
+            cv=TimeSeriesSplit(n_splits=n_splits),
+            scoring="neg_mean_absolute_error",
+        )
+        search.fit(X_train, y_train)
+        model = search.best_estimator_
+        print(f"Best hyperparameters ({n_splits}-fold time series CV): {search.best_params_}")
+    else:
+        print(f"Only {len(train_df)} training rows — too few to cross-validate, using default hyperparameters.")
+        model = XGBRegressor(n_estimators=200, max_depth=3, learning_rate=0.1)
+        model.fit(X_train, y_train)
 
     # Evaluate on the held-out test set.
     predictions = model.predict(X_test)

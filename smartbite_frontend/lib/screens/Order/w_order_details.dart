@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Payment/w_payment.dart';
 import 'package:smartbite_waiter/screens/Order/w_menu.dart';
 import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/utils/order_status.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
@@ -44,8 +44,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
     try {
       final results = await Future.wait([
-        OrderService.fetchOrderDetail(widget.orderId),
-        OrderService.fetchMenuItems(),
+        _fetchOrderDetail(widget.orderId),
+        _fetchMenuItems(),
       ]);
       final order = results[0] as Map<String, dynamic>;
       final menuItems = results[1] as List<Map<String, dynamic>>;
@@ -76,6 +76,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         _loading = false;
       });
     }
+  }
+
+  Future<Map<String, dynamic>> _fetchOrderDetail(String orderId) async {
+    final response = await ApiClient.get('/orders/$orderId');
+    return ApiClient.decode(response);
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMenuItems() async {
+    final response = await ApiClient.get('/menu-items');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
   Map<String, dynamic>? _menuItemFor(String menuItemId) {
@@ -111,7 +121,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final orderItem = _items[index];
     setState(() => _mutating = true);
     try {
-      await OrderService.updateItem(
+      await _updateItem(
         widget.orderId,
         orderItem['orderItemId'] as String,
         quantity: quantity,
@@ -141,11 +151,29 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  Future<void> _updateItem(
+    String orderId,
+    String itemId, {
+    required int quantity,
+    List<String> modifierIds = const [],
+  }) async {
+    final response = await ApiClient.patch('/orders/$orderId/items/$itemId', {
+      'quantity': quantity,
+      'modifier_ids': modifierIds,
+    });
+    ApiClient.decode(response);
+  }
+
+  Future<void> _deleteItem(String orderId, String itemId) async {
+    final response = await ApiClient.delete('/orders/$orderId/items/$itemId');
+    ApiClient.decode(response);
+  }
+
   Future<void> _removeItem(int index) async {
     final orderItem = _items[index];
     setState(() => _mutating = true);
     try {
-      await OrderService.removeItem(widget.orderId, orderItem['orderItemId'] as String);
+      await _deleteItem(widget.orderId, orderItem['orderItemId'] as String);
       await _load();
       setState(() {
         _pendingUpdatedItems.removeWhere((e) => e['orderItemId'] == orderItem['orderItemId']);
@@ -174,7 +202,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     try {
       for (final cartItem in cartItems) {
         final menuItem = cartItem['item'] as Map<String, dynamic>;
-        await OrderService.addItem(
+        await _addItem(
           widget.orderId,
           menuItemId: menuItem['MenuItem_ID'] as String,
           quantity: cartItem['quantity'] as int,
@@ -201,10 +229,31 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  Future<void> _addItem(
+    String orderId, {
+    required String menuItemId,
+    required int quantity,
+    List<String> modifierIds = const [],
+  }) async {
+    final response = await ApiClient.post('/orders/$orderId/items', {
+      'menu_item_id': menuItemId,
+      'quantity': quantity,
+      'modifier_ids': modifierIds,
+    });
+    ApiClient.decode(response);
+  }
+
   // Queues a kitchen print job, ignoring failures.
   Future<void> _queuePrintJob(String jobType, String title, String subtitle, List<Map<String, dynamic>> items) async {
     try {
-      await OrderService.queuePrintJob(widget.orderId, jobType: jobType, title: title, subtitle: subtitle, items: items);
+      final response = await ApiClient.post('/print-jobs', {
+        'order_id': widget.orderId,
+        'job_type': jobType,
+        'title': title,
+        'subtitle': subtitle,
+        'items': items,
+      });
+      ApiClient.decode(response);
     } on OrderServiceException {
       // Ignored.
     }
@@ -234,7 +283,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _openReceipt() async {
     List<Map<String, dynamic>> payments;
     try {
-      payments = await OrderService.fetchPayments(widget.orderId);
+      payments = await _fetchPayments(widget.orderId);
     } on OrderServiceException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       return;
@@ -253,6 +302,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         builder: (context) => ReceiptScreen(orderId: widget.orderId),
       ),
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchPayments(String orderId) async {
+    final response = await ApiClient.get('/orders/$orderId/payments');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
   void _showPaymentHistory(List<Map<String, dynamic>> payments) {

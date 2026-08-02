@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class LogWasteScreen extends StatefulWidget {
@@ -14,6 +13,15 @@ class LogWasteScreen extends StatefulWidget {
 
 class _LogWasteScreenState extends State<LogWasteScreen> {
   static const List<String> _reasons = ['Spoiled', 'Dropped', 'Expired', 'Other'];
+
+  Future<void> _logWaste(String ingredientId, double quantity, String reason) async {
+    final response = await ApiClient.post('/waste', {
+      'ingredient_id': ingredientId,
+      'quantity': quantity,
+      'reason': reason,
+    });
+    ApiClient.decode(response);
+  }
 
   void _openLogDialog(int index) {
     final ingredient = widget.ingredients[index];
@@ -81,7 +89,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
 
                           setDialogState(() => saving = true);
                           try {
-                            await KitchenService.logWaste(ingredient['id'] as String, value, selectedReason);
+                            await _logWaste(ingredient['id'] as String, value, selectedReason);
                             setState(() {
                               ingredient['wasteToday'] = (ingredient['wasteToday'] as num).toDouble() + value;
                             });

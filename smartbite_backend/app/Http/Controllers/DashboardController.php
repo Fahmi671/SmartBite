@@ -18,14 +18,20 @@ class DashboardController extends Controller
         $todaysSales = (float) $todaysPayments->sum('AmountPaid');
         $todaysTransactionCount = $todaysPayments->count();
 
-        // Batch-fetch today's Opening entries for all ingredients.
-        $todaysOpeningByIngredient = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', $today)
+        $openingToday = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', $today)
             ->get()->keyBy('Ingredient_ID');
 
-        $lowStockCount = Ingredient::get()->filter(function ($ingredient) use ($todaysOpeningByIngredient) {
-            $opening = $todaysOpeningByIngredient->get($ingredient->Ingredient_ID)?->Quantity;
+        $latestClosing = StockHistoryLog::where('LogType', 'Closing')
+            ->orderByDesc('LogDate')
+            ->get()
+            ->groupBy('Ingredient_ID')
+            ->map(fn ($logs) => $logs->first());
 
-            return $opening !== null && (float) $opening < (float) $ingredient->MinimumTrigger;
+        $lowStockCount = Ingredient::get()->filter(function ($ingredient) use ($openingToday, $latestClosing) {
+            $opening = $openingToday->get($ingredient->Ingredient_ID)?->Quantity;
+            $stock = $opening !== null ? (float) $opening : $latestClosing->get($ingredient->Ingredient_ID)?->Quantity;
+
+            return $stock !== null && (float) $stock < (float) $ingredient->MinimumTrigger;
         })->count();
 
         $activeStaffCount = User::where('User_Status', 'Active')->count();

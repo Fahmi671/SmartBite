@@ -5,68 +5,218 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SmartBite Manager - Edit Item</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
     <style>
         :root {
-            --green-900:#14532d; --green-800:#166534; --green-700:#15803d; --green-600:#16a34a;
-            --lime-500:#84cc16; --lime-400:#a3e635;
-            --primary-yellow:#166534;
-            --bg-light:#f5f7f0;
-            --text-main:#1a2e22;
-            --text-muted:#5f6b62;
-            --border-light:#e4e8df;
-            --white:#ffffff;
-            --shadow-sm:0 1px 3px rgba(20,50,30,.06);
-            --shadow-md:0 8px 24px rgba(20,50,30,.08);
-            --nav-h:64px;
+            --green-900: #14532d;
+            --green-800: #166534;
+            --green-700: #15803d;
+            --green-600: #16a34a;
+            --lime-500: #84cc16;
+            --lime-400: #a3e635;
+            --primary-yellow: #166534;
+            --bg-light: #f5f7f0;
+            --text-main: #1a2e22;
+            --text-muted: #5f6b62;
+            --border-light: #e4e8df;
+            --white: #ffffff;
+            --shadow-sm: 0 1px 3px rgba(20,50,30,.06);
+            --shadow-md: 0 8px 24px rgba(20,50,30,.08);
+            --nav-h: 64px;
         }
-        * { margin:0; padding:0; box-sizing:border-box; }
-        body { font-family:'Inter',sans-serif; background:var(--bg-light); color:var(--text-main); }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter',sans-serif;
+            background: var(--bg-light);
+            color: var(--text-main);
+        }
 
-        .topnav { position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:20px;
-            height:var(--nav-h); background:#fff; border-bottom:1px solid var(--border-light);
-            box-shadow:var(--shadow-sm); padding:0 24px; }
-        .topnav .brand { display:flex; align-items:center; flex-shrink:0; }
-        .topnav .brand img { height:34px; object-fit:contain; }
-        .nav-pills { display:flex; align-items:center; gap:6px; overflow-x:auto; flex:1; scrollbar-width:none; }
-        .nav-pills::-webkit-scrollbar { display:none; }
-        .nav-pill { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; text-decoration:none;
-            color:var(--green-800); font-weight:600; font-size:.9rem; padding:8px 16px; border-radius:999px; transition:.15s; }
-        .nav-pill svg { width:18px; height:18px; }
-        .nav-pill:hover { background:#eef3e8; }
-        .nav-pill.active { background:var(--green-800); color:#fff; }
-        .logout-btn { flex-shrink:0; background:#fff; border:1px solid var(--border-light); color:var(--green-800);
-            padding:8px 18px; border-radius:999px; font-weight:600; font-size:.9rem; cursor:pointer; transition:.15s; }
-        .logout-btn:hover { background:#eef3e8; }
+        .topnav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            height: var(--nav-h);
+            background: #fff;
+            border-bottom: 1px solid var(--border-light);
+            box-shadow: var(--shadow-sm);
+            padding: 0 24px;
+        }
+        .topnav .brand {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .topnav .brand img {
+            height: 34px;
+            object-fit: contain;
+        }
+        .nav-pills {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            overflow-x: auto;
+            flex: 1;
+            scrollbar-width: none;
+        }
+        .nav-pills::-webkit-scrollbar {
+            display: none;
+        }
+        .nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+            text-decoration: none;
+            color: var(--green-800);
+            font-weight: 600;
+            font-size: .9rem;
+            padding: 8px 16px;
+            border-radius: 999px;
+            transition: .15s;
+        }
+        .nav-pill svg {
+            width: 18px;
+            height: 18px;
+        }
+        .nav-pill:hover {
+            background: #eef3e8;
+        }
+        .nav-pill.active {
+            background: var(--green-800);
+            color: #fff;
+        }
+        .logout-btn {
+            flex-shrink: 0;
+            background: #fff;
+            border: 1px solid var(--border-light);
+            color: var(--green-800);
+            padding: 8px 18px;
+            border-radius: 999px;
+            font-weight: 600;
+            font-size: .9rem;
+            cursor: pointer;
+            transition: .15s;
+        }
+        .logout-btn:hover {
+            background: #eef3e8;
+        }
 
-        .layout-container { display:block; }
-        .main-content { max-width:1180px; margin:0 auto; padding:32px 24px; }
-        .card { background:var(--white); border-radius:16px; box-shadow:var(--shadow-sm); padding:24px; border:1px solid var(--border-light); }
+        .layout-container {
+            display: block;
+        }
+        .main-content {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+        .card {
+            background: var(--white);
+            border-radius: 16px;
+            box-shadow: var(--shadow-sm);
+            padding: 24px;
+            border: 1px solid var(--border-light);
+        }
 
-        .form-group { margin-bottom: 16px; }
-        .form-label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; }
-        .form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: 8px; outline: none; font-family: 'Inter', sans-serif; font-size: 0.9rem; }
-        .form-input:focus { border-color: var(--green-600); }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            outline: none;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+        }
+        .form-input:focus {
+            border-color: var(--green-600);
+        }
 
-        .btn { padding: 10px 24px; border-radius: 10px; font-weight: 600; border: none; cursor: pointer; font-size: 0.9rem; text-decoration: none; display: inline-block; }
-        .btn-cancel { background-color: #e2e8f0; color: var(--text-main); }
-        .btn-cancel:hover { background-color: #cbd5e1; }
-        .btn-save { background-color: var(--green-800); color: white; }
-        .btn-save:hover { background-color: var(--green-900); }
+        .btn {
+            padding: 10px 24px;
+            border-radius: 10px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            font-size: 0.9rem;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-cancel {
+            background-color: #e2e8f0;
+            color: var(--text-main);
+        }
+        .btn-cancel:hover {
+            background-color: #cbd5e1;
+        }
+        .btn-save {
+            background-color: var(--green-800);
+            color: white;
+        }
+        .btn-save:hover {
+            background-color: var(--green-900);
+        }
 
-        .back-btn { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); text-decoration: none;
-            font-weight: 500; font-size: 0.9rem; padding: 8px 16px; border-radius: 999px; background-color: var(--white);
-            border: 1px solid var(--border-light); box-shadow: var(--shadow-sm); transition: all 0.2s; }
-        .back-btn:hover { color: var(--green-800); background-color: #f6f9f1; transform: translateX(-2px); }
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background-color: var(--white);
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-sm);
+            transition: all 0.2s;
+        }
+        .back-btn:hover {
+            color: var(--green-800);
+            background-color: #f6f9f1;
+            transform: translateX(-2px);
+        }
 
-        .modifier-options { display: flex; flex-wrap: wrap; gap: 10px; }
-        .modifier-option { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--border-light);
-            border-radius: 999px; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; }
-        .modifier-option:hover { background-color: #f6f9f1; border-color: #a7c99a; }
-        .modifier-option input { width: 15px; height: 15px; accent-color: var(--green-700); cursor: pointer; }
+        .modifier-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .modifier-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border: 1px solid var(--border-light);
+            border-radius: 999px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .modifier-option:hover {
+            background-color: #f6f9f1;
+            border-color: #a7c99a;
+        }
+        .modifier-option input {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--green-700);
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>

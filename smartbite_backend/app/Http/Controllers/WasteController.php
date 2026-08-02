@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\WasteLog;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class WasteController extends Controller
 {
@@ -34,6 +34,8 @@ class WasteController extends Controller
 
     private function nextWasteLogId(): string
     {
-        return SequentialId::next('waste_log_id_seq', 'WST', 5);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['waste_log_id_seq'])->n;
+
+        return 'WST'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 }

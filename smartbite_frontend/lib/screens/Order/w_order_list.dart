@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Order/w_order_details.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/utils/order_status.dart';
 
@@ -20,8 +20,13 @@ class _OrderListScreenState extends State<OrderListScreen> {
     _ordersFuture = _loadOrders();
   }
 
+  Future<List<Map<String, dynamic>>> _fetchOrders() async {
+    final response = await ApiClient.get('/orders');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
+  }
+
   Future<List<Map<String, dynamic>>> _loadOrders() async {
-    final orders = await OrderService.fetchOrders();
+    final orders = await _fetchOrders();
     return orders.map(_toCardData).toList();
   }
 

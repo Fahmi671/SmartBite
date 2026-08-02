@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-import 'package:smartbite_waiter/services/printer_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+
+// Shared with ks_homepage.dart — both read/write the same saved printer MAC.
+const _printerMacPrefsKey = 'kitchen_printer_mac';
 
 // Lets Kitchen Staff pair the device with the Bluetooth thermal printer.
 class PrinterSetupScreen extends StatefulWidget {
@@ -27,10 +31,11 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final permissionGranted = await PrinterService.requestPermissions();
-    final devices = await PrinterService.pairedDevices();
-    final savedMac = await PrinterService.savedPrinterMac();
-    final connected = await PrinterService.isConnected;
+    final permissionGranted = await _requestPermissions();
+    final devices = await PrintBluetoothThermal.pairedBluetooths;
+    final prefs = await SharedPreferences.getInstance();
+    final savedMac = prefs.getString(_printerMacPrefsKey);
+    final connected = await PrintBluetoothThermal.connectionStatus;
     if (!mounted) return;
     setState(() {
       _permissionGranted = permissionGranted;
@@ -41,10 +46,22 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     });
   }
 
+  Future<bool> _requestPermissions() async {
+    final statuses = await [
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+    ].request();
+    return statuses.values.every((status) => status.isGranted);
+  }
+
   Future<void> _connect(BluetoothInfo device) async {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     setState(() => _connectingMac = device.macAdress);
-    final ok = await PrinterService.connect(device.macAdress);
+    final ok = await PrintBluetoothThermal.connect(macPrinterAddress: device.macAdress);
+    if (ok) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_printerMacPrefsKey, device.macAdress);
+    }
     if (!mounted) return;
     setState(() {
       _connectingMac = null;
@@ -57,7 +74,9 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
   }
 
   Future<void> _disconnect() async {
-    await PrinterService.disconnect();
+    await PrintBluetoothThermal.disconnect;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_printerMacPrefsKey);
     if (!mounted) return;
     setState(() {
       _connected = false;

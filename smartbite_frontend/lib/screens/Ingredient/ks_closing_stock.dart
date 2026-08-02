@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class ClosingStockScreen extends StatefulWidget {
@@ -69,7 +68,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     setState(() => _submitting = true);
     try {
       // Server recomputes consumption from its own stored values.
-      final consumption = await KitchenService.saveClosing([
+      final consumption = await _saveClosing([
         for (int i = 0; i < widget.ingredients.length; i++)
           {'ingredient_id': widget.ingredients[i]['id'], 'quantity': parsedValues[i]},
       ]);
@@ -104,6 +103,14 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// Returns Ingredient_ID => consumption for the day, computed server-side.
+  Future<Map<String, double>> _saveClosing(List<Map<String, dynamic>> entries) async {
+    final response = await ApiClient.post('/stock/closing', {'entries': entries});
+    final body = ApiClient.decode(response);
+    final consumption = body['consumption'] as Map<String, dynamic>? ?? {};
+    return consumption.map((key, value) => MapEntry(key, double.parse(value.toString())));
   }
 
   @override

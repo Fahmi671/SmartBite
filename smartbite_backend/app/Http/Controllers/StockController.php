@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
 use App\Models\WasteLog;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StockController extends Controller
 {
@@ -146,6 +146,8 @@ class StockController extends Controller
     // Generates the next stock log ID.
     private function nextStockLogId(): string
     {
-        return SequentialId::next('stock_log_id_seq', 'SLG', 5);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['stock_log_id_seq'])->n;
+
+        return 'SLG'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 }

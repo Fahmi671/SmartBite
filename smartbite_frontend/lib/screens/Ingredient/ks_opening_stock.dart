@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class OpeningStockScreen extends StatefulWidget {
@@ -61,7 +60,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
 
     setState(() => _submitting = true);
     try {
-      await KitchenService.saveOpening([
+      await _saveOpening([
         for (int i = 0; i < widget.ingredients.length; i++)
           {'ingredient_id': widget.ingredients[i]['id'], 'quantity': parsedValues[i]},
       ]);
@@ -82,6 +81,11 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _saveOpening(List<Map<String, dynamic>> entries) async {
+    final response = await ApiClient.post('/stock/opening', {'entries': entries});
+    ApiClient.decode(response);
   }
 
   @override

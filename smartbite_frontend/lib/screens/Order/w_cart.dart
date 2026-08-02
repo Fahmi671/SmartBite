@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 import 'package:smartbite_waiter/widgets/kitchen_ticket_dialog.dart';
@@ -24,6 +24,36 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   bool _submitting = false;
+
+  Future<Map<String, dynamic>> _createOrder({
+    required String orderType,
+    int? tableNumber,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await ApiClient.post('/orders', {
+      'order_type': orderType,
+      'table_number': tableNumber,
+      'items': items,
+    });
+    return ApiClient.decode(response);
+  }
+
+  Future<void> _queuePrintJob(
+    String orderId, {
+    required String jobType,
+    required String title,
+    String? subtitle,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await ApiClient.post('/print-jobs', {
+      'order_id': orderId,
+      'job_type': jobType,
+      'title': title,
+      'subtitle': subtitle,
+      'items': items,
+    });
+    ApiClient.decode(response);
+  }
 
   void _editItem(int index) {
     final itemData = widget.cartItems[index];
@@ -73,7 +103,7 @@ class _CartScreenState extends State<CartScreen> {
     setState(() => _submitting = true);
     final orderTypeLabel = widget.orderType == 'DineIn' ? 'Dine-in' : widget.orderType;
     try {
-      final order = await OrderService.createOrder(
+      final order = await _createOrder(
         orderType: orderTypeLabel,
         tableNumber: int.tryParse(widget.tableNumber),
         items: widget.cartItems.map((cartItem) {
@@ -105,7 +135,7 @@ class _CartScreenState extends State<CartScreen> {
 
       // Queue the print job; ignore failures since the order already succeeded.
       try {
-        await OrderService.queuePrintJob(
+        await _queuePrintJob(
           order['Order_ID'] as String,
           jobType: 'New Order',
           title: 'NEW ORDER TICKET',

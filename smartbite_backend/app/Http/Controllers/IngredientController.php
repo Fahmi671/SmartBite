@@ -5,22 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class IngredientController extends Controller
 {
     public function index()
     {
-        // Batch-fetch today's Opening entries for all ingredients.
-        $todaysOpeningByIngredient = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', now()->toDateString())
-            ->get()->keyBy('Ingredient_ID');
+        [$openingToday, $latestClosing] = $this->fetchStockLevels();
 
-        $ingredients = Ingredient::with('category')->orderBy('IngredientName')->get()->map(function ($ingredient) use ($todaysOpeningByIngredient) {
-            $todayOpening = $todaysOpeningByIngredient->get($ingredient->Ingredient_ID)?->Quantity;
+        $ingredients = Ingredient::with('category')->orderBy('IngredientName')->get()->map(function ($ingredient) use ($openingToday, $latestClosing) {
+            $stock = $this->currentStock($ingredient->Ingredient_ID, $openingToday, $latestClosing);
 
-            $ingredient->currentStock = $todayOpening;
-            $ingredient->isLowStock = $todayOpening !== null && (float) $todayOpening < (float) $ingredient->MinimumTrigger;
+            $ingredient->currentStock = $stock;
+            $ingredient->isLowStock = $stock !== null && $stock < (float) $ingredient->MinimumTrigger;
 
             return $ingredient;
         });
@@ -149,12 +148,44 @@ class IngredientController extends Controller
 
     private function nextIngredientId(): string
     {
-        return SequentialId::next('ingredient_id_seq', 'ING', 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['ingredient_id_seq'])->n;
+
+        return 'ING'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 
     // Generates the next stock log ID.
     private function nextStockLogId(): string
     {
-        return SequentialId::next('stock_log_id_seq', 'SLG', 5);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['stock_log_id_seq'])->n;
+
+        return 'SLG'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
+    // One batch fetch for every ingredient's stock level at once (2 queries total).
+    private function fetchStockLevels(): array
+    {
+        $openingToday = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', now()->toDateString())
+            ->get()->keyBy('Ingredient_ID');
+
+        $latestClosing = StockHistoryLog::where('LogType', 'Closing')
+            ->orderByDesc('LogDate')
+            ->get()
+            ->groupBy('Ingredient_ID')
+            ->map(fn ($logs) => $logs->first());
+
+        return [$openingToday, $latestClosing];
+    }
+
+    // Current known stock: today's Opening if logged, else the most recent Closing on record, else null.
+    private function currentStock(string $ingredientId, Collection $openingToday, Collection $latestClosing): ?float
+    {
+        $opening = $openingToday->get($ingredientId)?->Quantity;
+        if ($opening !== null) {
+            return (float) $opening;
+        }
+
+        $closing = $latestClosing->get($ingredientId)?->Quantity;
+
+        return $closing !== null ? (float) $closing : null;
     }
 }

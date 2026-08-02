@@ -9,15 +9,12 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use App\Models\Payment;
-use App\Http\Controllers\Concerns\OwnsOrder;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
-    use OwnsOrder;
-
     // Lists the Waiter's own orders for the current business day (2am–2am), most recent first.
     public function index()
     {
@@ -42,7 +39,7 @@ class OrderController extends Controller
 
     public function show(string $id)
     {
-        $order = $this->ownedOrder($id);
+        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->firstOrFail();
 
         return response()->json($this->orderWithItems($order));
     }
@@ -92,7 +89,7 @@ class OrderController extends Controller
      */
     public function addItem(Request $request, string $id)
     {
-        $order = $this->ownedOrder($id);
+        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $this->assertMutable($order);
 
         $validated = $request->validate([
@@ -113,7 +110,7 @@ class OrderController extends Controller
      */
     public function updateItem(Request $request, string $id, string $itemId)
     {
-        $order = $this->ownedOrder($id);
+        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $orderItem = OrderItem::where('Order_ID', $id)->where('OrderItem_ID', $itemId)->firstOrFail();
         $this->assertMutable($order);
 
@@ -139,7 +136,7 @@ class OrderController extends Controller
      */
     public function removeItem(string $id, string $itemId)
     {
-        $order = $this->ownedOrder($id);
+        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $orderItem = OrderItem::where('Order_ID', $id)->where('OrderItem_ID', $itemId)->firstOrFail();
         $this->assertMutable($order);
 
@@ -266,6 +263,8 @@ class OrderController extends Controller
             'OIM' => 'order_item_modifier_id_seq',
         };
 
-        return SequentialId::next($sequence, $prefix, 5);
+        $number = DB::selectOne('SELECT nextval(?) AS n', [$sequence])->n;
+
+        return $prefix.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 }

@@ -8,14 +8,48 @@ class ApiConfig {
   static const String baseUrl = 'http://192.168.1.176:8000/api';
 }
 
+// Thrown by ApiClient.decode/decodeList on a non-2xx backend response.
+class OrderServiceException implements Exception {
+  final String message;
+  final int statusCode;
+  OrderServiceException(this.message, this.statusCode);
+  @override
+  String toString() => message;
+}
+
 // Wraps http.* with the base URL, JSON headers, and bearer token.
 class ApiClient {
   ApiClient._();
 
   static String? _token;
+  static String? role;
 
   static void setToken(String? token) {
     _token = token;
+  }
+
+  static Future<void> logout() async {
+    if (_token == null) return;
+    await post('/logout');
+    role = null;
+    setToken(null);
+  }
+
+  /// Decodes a JSON response, throwing OrderServiceException on failure.
+  static Map<String, dynamic> decode(http.Response response) {
+    final body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw OrderServiceException(body['message'] as String? ?? 'Something went wrong.', response.statusCode);
+    }
+    return body;
+  }
+
+  static List<dynamic> decodeList(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final body = response.body.isEmpty ? {} : jsonDecode(response.body) as Map<String, dynamic>;
+      throw OrderServiceException(body['message'] as String? ?? 'Something went wrong.', response.statusCode);
+    }
+    return jsonDecode(response.body) as List<dynamic>;
   }
 
   static Map<String, String> get _headers => {

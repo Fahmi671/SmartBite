@@ -6,8 +6,8 @@ use App\Models\KitchenStaff;
 use App\Models\Manager;
 use App\Models\User;
 use App\Models\Waiter;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StaffAccountController extends Controller
 {
@@ -132,6 +132,8 @@ class StaffAccountController extends Controller
             'KitchenStaff' => ['kitchenstaff_id_seq', 'K'],
         };
 
-        return SequentialId::next($sequence, $prefix, 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', [$sequence])->n;
+
+        return $prefix.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 }

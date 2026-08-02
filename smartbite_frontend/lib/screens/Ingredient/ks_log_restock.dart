@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class LogRestockScreen extends StatefulWidget {
@@ -13,6 +12,14 @@ class LogRestockScreen extends StatefulWidget {
 }
 
 class _LogRestockScreenState extends State<LogRestockScreen> {
+  Future<void> _logRestock(String ingredientId, double quantity) async {
+    final response = await ApiClient.post('/stock/restock', {
+      'ingredient_id': ingredientId,
+      'quantity': quantity,
+    });
+    ApiClient.decode(response);
+  }
+
   void _openLogDialog(int index) {
     final ingredient = widget.ingredients[index];
     final controller = TextEditingController();
@@ -58,7 +65,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
 
                           setDialogState(() => saving = true);
                           try {
-                            await KitchenService.logRestock(ingredient['id'] as String, value);
+                            await _logRestock(ingredient['id'] as String, value);
                             setState(() {
                               ingredient['restockToday'] = (ingredient['restockToday'] as num).toDouble() + value;
                             });

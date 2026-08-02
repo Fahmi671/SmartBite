@@ -16,7 +16,7 @@ Route::get('/', function () {
     return view('Auth.ManagerLogin');
 })->name('login');
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout']);
 
 // Every Manager page below requires an active session (redirects to the

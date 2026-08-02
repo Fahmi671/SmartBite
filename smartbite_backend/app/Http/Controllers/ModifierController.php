@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Modifier;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ModifierController extends Controller
 {
@@ -77,6 +77,8 @@ class ModifierController extends Controller
 
     private function nextModifierId(): string
     {
-        return SequentialId::next('modifier_id_seq', 'MOD', 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['modifier_id_seq'])->n;
+
+        return 'MOD'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 }

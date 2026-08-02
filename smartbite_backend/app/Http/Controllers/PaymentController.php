@@ -2,23 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\OwnsOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
-    use OwnsOrder;
-
     // Returns the order summary and remaining balance due.
     public function show(string $orderId)
     {
-        $order = $this->ownedOrder($orderId);
+        $order = Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $items = OrderItem::with('menuItem')->where('Order_ID', $orderId)->get();
         $totalPaid = (float) Payment::where('Order_ID', $orderId)->sum('AmountPaid');
 
@@ -41,7 +37,7 @@ class PaymentController extends Controller
     // Lists payments already recorded against this order.
     public function index(string $orderId)
     {
-        $this->ownedOrder($orderId);
+        Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $payments = Payment::where('Order_ID', $orderId)->orderBy('PaymentDate')->orderBy('PaymentTime')->get();
 
         return response()->json($payments);
@@ -136,6 +132,8 @@ class PaymentController extends Controller
 
     private function nextPaymentId(): string
     {
-        return SequentialId::next('payment_id_seq', 'PAY', 5);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['payment_id_seq'])->n;
+
+        return 'PAY'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 }

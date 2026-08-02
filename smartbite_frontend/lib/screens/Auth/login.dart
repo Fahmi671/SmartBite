@@ -1,7 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Homepage/w_homepage.dart';
 import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
-import 'package:smartbite_waiter/services/auth_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -24,12 +26,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  Future<String?> _login(String userId, String password) async {
+    final response = await ApiClient.post('/login', {'user_id': userId, 'password': password});
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      return body['message'] as String? ?? 'Login failed.';
+    }
+
+    ApiClient.role = body['role'] as String;
+    ApiClient.setToken(body['token'] as String);
+    return null; // no error
+  }
+
   Future<void> _handleLogin() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
 
     try {
-      final error = await AuthService.login(_idController.text.trim(), _passwordController.text);
+      final error = await _login(_idController.text.trim(), _passwordController.text);
 
       if (!mounted) return;
 
@@ -40,8 +55,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
       // Verify the picked role matches the account's real role.
       final expectedRole = _selectedRole == 'Waiter' ? 'Waiter' : 'KitchenStaff';
-      if (AuthService.role != expectedRole) {
-        await AuthService.logout();
+      if (ApiClient.role != expectedRole) {
+        await ApiClient.logout();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('This account is not registered as $_selectedRole.')),
@@ -56,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } catch (_) {
-      // Network or parsing errors below the service layer.
+      // Network or parsing errors.
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Couldn't reach the server. Check your connection and try again.")),

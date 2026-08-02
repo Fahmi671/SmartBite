@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class MenuAvailabilityScreen extends StatefulWidget {
@@ -22,8 +21,18 @@ class _MenuAvailabilityScreenState extends State<MenuAvailabilityScreen> {
     _menuFuture = _load();
   }
 
+  Future<List<Map<String, dynamic>>> _fetchMenuItems() async {
+    final response = await ApiClient.get('/menu-items');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> _toggleMenuItemAvailability(String menuItemId) async {
+    final response = await ApiClient.patch('/menu-items/$menuItemId/toggle-availability');
+    ApiClient.decode(response);
+  }
+
   Future<List<Map<String, dynamic>>> _load() async {
-    final raw = await OrderService.fetchMenuItems();
+    final raw = await _fetchMenuItems();
     _menuItems = raw.map((item) => {
           'id': item['MenuItem_ID'],
           'name': item['ItemName'],
@@ -48,7 +57,7 @@ class _MenuAvailabilityScreenState extends State<MenuAvailabilityScreen> {
     setState(() => item['available'] = !previous);
 
     try {
-      await KitchenService.toggleMenuItemAvailability(id);
+      await _toggleMenuItemAvailability(id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -1,15 +1,19 @@
 import 'dart:async';
 
+import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smartbite_waiter/screens/Menu/ks_menu.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_ingredient_stock_main.dart';
 import 'package:smartbite_waiter/screens/Homepage/ks_printer_setup.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
-import 'package:smartbite_waiter/services/auth_service.dart';
-import 'package:smartbite_waiter/services/kitchen_service.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
-import 'package:smartbite_waiter/services/printer_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/utils/ticket_format.dart';
+
+// Shared with ks_printer_setup.dart — both read/write the same saved printer MAC.
+const _printerMacPrefsKey = 'kitchen_printer_mac';
 
 class KitchenHomeScreen extends StatefulWidget {
   const KitchenHomeScreen({super.key});
@@ -39,12 +43,12 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     if (_polling) return;
     _polling = true;
     try {
-      final jobs = await KitchenService.fetchPendingPrintJobs();
+      final jobs = await _fetchPendingPrintJobs();
       for (final job in jobs) {
-        final printed = await PrinterService.printJob(job);
+        final printed = await _printJob(job);
         if (!printed) break;
 
-        await KitchenService.markPrintJobPrinted(job['Print_ID'] as String);
+        await _markPrintJobPrinted(job['Print_ID'] as String);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -59,6 +63,76 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     } finally {
       _polling = false;
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchPendingPrintJobs() async {
+    final response = await ApiClient.get('/print-jobs/pending');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> _markPrintJobPrinted(String printId) async {
+    final response = await ApiClient.post('/print-jobs/$printId/mark-printed');
+    ApiClient.decode(response);
+  }
+
+  /// Reconnects to the previously saved printer, if any.
+  Future<bool> _reconnectSavedPrinter() async {
+    if (await PrintBluetoothThermal.connectionStatus) return true;
+    final prefs = await SharedPreferences.getInstance();
+    final mac = prefs.getString(_printerMacPrefsKey);
+    if (mac == null) return false;
+    return PrintBluetoothThermal.connect(macPrinterAddress: mac);
+  }
+
+  /// Formats and sends one print job to the connected printer.
+  Future<bool> _printJob(Map<String, dynamic> job) async {
+    if (!await _reconnectSavedPrinter()) return false;
+
+    final profile = await CapabilityProfile.load();
+    final generator = Generator(PaperSize.mm58, profile);
+    final bytes = <int>[];
+
+    bytes.addAll(generator.text(
+      (job['Title'] as String?) ?? '',
+      styles: const PosStyles(
+        align: PosAlign.center,
+        bold: true,
+        height: PosTextSize.size2,
+        width: PosTextSize.size2,
+      ),
+    ));
+
+    final subtitle = job['Subtitle'] as String?;
+    if (subtitle != null && subtitle.isNotEmpty) {
+      for (final line in subtitle.split('\n')) {
+        bytes.addAll(generator.text(line, styles: const PosStyles(align: PosAlign.center)));
+      }
+    }
+    bytes.addAll(generator.text(formatPrintedAt(DateTime.now()), styles: const PosStyles(align: PosAlign.center)));
+    bytes.addAll(generator.hr());
+
+    final items = (job['Items'] as List?) ?? const [];
+    for (final raw in items) {
+      final item = raw as Map<String, dynamic>;
+      final modifiers = (item['modifiers'] as List?) ?? const [];
+      final remark = (item['remark'] as String?) ?? '';
+      final label = item['label'] as String?;
+
+      final name = '${item['quantity']}x ${item['name']}${label != null ? '  [$label]' : ''}';
+      bytes.addAll(generator.text(name, styles: const PosStyles(bold: true)));
+      for (final modifier in modifiers) {
+        bytes.addAll(generator.text('  - $modifier'));
+      }
+      if (remark.isNotEmpty) {
+        bytes.addAll(generator.text('  Note: $remark'));
+      }
+    }
+
+    bytes.addAll(generator.hr());
+    bytes.addAll(generator.feed(2));
+    bytes.addAll(generator.cut());
+
+    return PrintBluetoothThermal.writeBytes(bytes);
   }
 
   @override
@@ -154,7 +228,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                       icon: const Icon(Icons.logout, color: Colors.white),
                       tooltip: 'Log Out',
                       onPressed: () async {
-                        await AuthService.logout();
+                        await ApiClient.logout();
                         if (!context.mounted) return;
                         Navigator.pushReplacement(
                           context,

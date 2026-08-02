@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Order/w_cart.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 
@@ -35,8 +35,13 @@ class _MenuScreenState extends State<MenuScreen> {
     _menuFuture = _loadMenu();
   }
 
+  Future<List<Map<String, dynamic>>> _fetchMenuItems() async {
+    final response = await ApiClient.get('/menu-items');
+    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
+  }
+
   Future<List<Map<String, dynamic>>> _loadMenu() async {
-    final items = await OrderService.fetchMenuItems();
+    final items = await _fetchMenuItems();
     final available = items.where((item) => item['IsAvailable'] == true).toList();
     _menuItems = available;
     _categories = [

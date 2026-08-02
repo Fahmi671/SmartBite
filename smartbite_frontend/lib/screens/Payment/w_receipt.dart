@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class ReceiptScreen extends StatefulWidget {
@@ -29,13 +29,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   @override
   void initState() {
     super.initState();
-    _receiptFuture = OrderService.fetchReceipt(widget.orderId, paymentId: widget.paymentId);
+    _receiptFuture = _fetchReceipt(widget.orderId, paymentId: widget.paymentId);
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _fetchReceipt(String orderId, {String? paymentId}) async {
+    final path = paymentId == null ? '/orders/$orderId/receipt' : '/orders/$orderId/receipt?payment_id=$paymentId';
+    final response = await ApiClient.get(path);
+    return ApiClient.decode(response);
+  }
+
+  Future<void> _sendReceiptEmail(String orderId, String email, {String? paymentId}) async {
+    final path = paymentId == null
+        ? '/orders/$orderId/receipt/email'
+        : '/orders/$orderId/receipt/email?payment_id=$paymentId';
+    final response = await ApiClient.post(path, {'email': email});
+    ApiClient.decode(response);
   }
 
   Future<void> _finish() async {
@@ -49,7 +63,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     if (_requireReceipt == true) {
       setState(() => _sending = true);
       try {
-        await OrderService.sendReceiptEmail(widget.orderId, _emailController.text, paymentId: widget.paymentId);
+        await _sendReceiptEmail(widget.orderId, _emailController.text, paymentId: widget.paymentId);
       } on OrderServiceException catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -101,7 +115,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => setState(() {
-                        _receiptFuture = OrderService.fetchReceipt(widget.orderId, paymentId: widget.paymentId);
+                        _receiptFuture = _fetchReceipt(widget.orderId, paymentId: widget.paymentId);
                       }),
                       child: const Text('Retry'),
                     ),

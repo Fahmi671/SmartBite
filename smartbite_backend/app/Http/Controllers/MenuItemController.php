@@ -6,9 +6,9 @@ use App\Models\Category;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
 use App\Models\Modifier;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class MenuItemController extends Controller
 {
@@ -162,11 +162,15 @@ class MenuItemController extends Controller
 
     private function nextMenuItemId(): string
     {
-        return SequentialId::next('menu_item_id_seq', 'ITM', 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['menu_item_id_seq'])->n;
+
+        return 'ITM'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 
     private function nextMenuItemModifierId(): string
     {
-        return SequentialId::next('menu_item_modifier_id_seq', 'MIM', 3);
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['menu_item_modifier_id_seq'])->n;
+
+        return 'MIM'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 }

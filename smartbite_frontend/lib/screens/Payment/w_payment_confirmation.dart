@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
-import 'package:smartbite_waiter/services/order_service.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 class PaymentConfirmationScreen extends StatefulWidget {
@@ -63,7 +63,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
 
     setState(() => _submitting = true);
     try {
-      final response = await OrderService.recordPayment(
+      final response = await _recordPayment(
         widget.order['id'] as String,
         paymentMethod: widget.paymentMethod,
         items: widget.selectedItems?.map((item) => {
@@ -94,6 +94,20 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<Map<String, dynamic>> _recordPayment(
+    String orderId, {
+    required String paymentMethod,
+    List<Map<String, dynamic>>? items,
+    double? cashReceived,
+  }) async {
+    final response = await ApiClient.post('/orders/$orderId/payments', {
+      'payment_method': paymentMethod,
+      'items': ?items,
+      'cash_received': ?cashReceived,
+    });
+    return ApiClient.decode(response);
   }
 
   @override

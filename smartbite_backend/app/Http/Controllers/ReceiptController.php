@@ -2,18 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\OwnsOrder;
 use App\Mail\ReceiptMail;
+use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 
 class ReceiptController extends Controller
 {
-    use OwnsOrder;
-
     // Returns receipt data as JSON, optionally scoped to one payment.
     public function show(Request $request, string $orderId)
     {
@@ -61,7 +60,7 @@ class ReceiptController extends Controller
 
     private function receiptData(string $orderId, ?string $paymentId = null): array
     {
-        $order = $this->ownedOrder($orderId);
+        $order = Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $items = OrderItem::with('menuItem')->where('Order_ID', $orderId)->get();
 
         $payment = $paymentId

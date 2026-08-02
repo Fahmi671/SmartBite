@@ -2,16 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\OwnsOrder;
+use App\Models\Order;
 use App\Models\PrintJob;
-use App\Support\SequentialId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 // Backs the kitchen-printer queue: Waiter actions queue jobs here, Kitchen Staff device polls and prints them.
 class PrintJobController extends Controller
 {
-    use OwnsOrder;
-
     // Queues a new print job for an order.
     public function store(Request $request)
     {
@@ -31,10 +30,10 @@ class PrintJobController extends Controller
         ]);
 
         // Confirms the requesting Waiter owns this order.
-        $this->ownedOrder($validated['order_id']);
+        Order::where('Order_ID', $validated['order_id'])->where('Waiter_User_ID', Auth::id())->firstOrFail();
 
         $printJob = PrintJob::create([
-            'Print_ID' => SequentialId::next('print_job_id_seq', 'PRN', 5),
+            'Print_ID' => $this->nextPrintJobId(),
             'Order_ID' => $validated['order_id'],
             'JobType' => $validated['job_type'],
             'Title' => $validated['title'],
@@ -61,6 +60,13 @@ class PrintJobController extends Controller
         $job->update(['Printed' => true, 'PrintedAt' => now()]);
 
         return response()->json(['message' => 'Marked as printed.']);
+    }
+
+    private function nextPrintJobId(): string
+    {
+        $number = DB::selectOne('SELECT nextval(?) AS n', ['print_job_id_seq'])->n;
+
+        return 'PRN'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 
     private function format(PrintJob $job): array

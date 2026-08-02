@@ -3,14 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <style>
-        body { font-family: sans-serif; color: #1a2e22; font-size: 13px; }
-        h1 { color: #166534; font-size: 22px; margin-bottom: 0; }
-        .muted { color: #5f6b62; font-size: 11px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-        th, td { text-align: left; padding: 6px 0; border-bottom: 1px solid #e4e8df; }
-        th:last-child, td:last-child { text-align: right; }
-        .total-row td { font-weight: bold; font-size: 15px; border-top: 2px solid #166534; border-bottom: none; }
-        .info-row td { border-bottom: none; padding: 2px 0; }
+        body {
+            font-family: sans-serif;
+            color: #1a2e22;
+            font-size: 13px;
+        }
+        h1 {
+            color: #166534;
+            font-size: 22px;
+            margin-bottom: 0;
+        }
+        .muted {
+            color: #5f6b62;
+            font-size: 11px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+        th, td {
+            text-align: left;
+            padding: 6px 0;
+            border-bottom: 1px solid #e4e8df;
+        }
+        th:last-child, td:last-child {
+            text-align: right;
+        }
+        .total-row td {
+            font-weight: bold;
+            font-size: 15px;
+            border-top: 2px solid #166534;
+            border-bottom: none;
+        }
+        .info-row td {
+            border-bottom: none;
+            padding: 2px 0;
+        }
     </style>
 </head>
 <body>
