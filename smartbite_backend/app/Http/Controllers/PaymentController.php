@@ -132,8 +132,20 @@ class PaymentController extends Controller
 
     private function nextPaymentId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['payment_id_seq'])->n;
+        $number = DB::table('Payment')
+            ->whereRaw('"Payment_ID" ~ ?', ['^PAY[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("Payment_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'PAY'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'PAY' . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

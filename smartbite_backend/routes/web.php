@@ -12,6 +12,8 @@ use App\Http\Controllers\SalesAnalyticsController;
 use App\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
 
+
+
 Route::get('/', function () {
     return view('Auth.ManagerLogin');
 })->name('login');
@@ -69,3 +71,4 @@ Route::middleware(['auth', 'no-cache'])->group(function () {
     Route::get('/prediction/demandprediction', [DemandPredictionController::class, 'index']);
     Route::post('/prediction/demandprediction/generate', [DemandPredictionController::class, 'generate']);
 });
+

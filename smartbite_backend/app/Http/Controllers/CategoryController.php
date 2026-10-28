@@ -119,8 +119,20 @@ class CategoryController extends Controller
 
     private function nextCategoryId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['category_id_seq'])->n;
+        $number = DB::table('Category')
+            ->whereRaw('"Category_ID" ~ ?', ['^CAT[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("Category_ID" FROM 4) AS INTEGER)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'CAT'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'CAT' . str_pad(
+            (string) $nextNumber,
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

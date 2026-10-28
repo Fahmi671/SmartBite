@@ -162,9 +162,21 @@ class MenuItemController extends Controller
 
     private function nextMenuItemId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['menu_item_id_seq'])->n;
+        $number = DB::table('MenuItem')
+            ->whereRaw('"MenuItem_ID" ~ ?', ['^ITM[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("MenuItem_ID" FROM 4) AS INTEGER)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'ITM'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'ITM' . str_pad(
+            (string) $nextNumber,
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 
     private function nextMenuItemModifierId(): string

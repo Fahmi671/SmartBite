@@ -77,8 +77,20 @@ class ModifierController extends Controller
 
     private function nextModifierId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['modifier_id_seq'])->n;
+        $number = DB::table('Modifier')
+            ->whereRaw('"Modifier_ID" ~ ?', ['^MOD[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("Modifier_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'MOD'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'MOD' . str_pad(
+            (string) $nextNumber,
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

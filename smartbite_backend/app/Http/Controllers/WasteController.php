@@ -34,8 +34,20 @@ class WasteController extends Controller
 
     private function nextWasteLogId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['waste_log_id_seq'])->n;
+        $number = DB::table('WasteLog')
+            ->whereRaw('"WasteLog_ID" ~ ?', ['^WST[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("WasteLog_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'WST'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'WST' . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

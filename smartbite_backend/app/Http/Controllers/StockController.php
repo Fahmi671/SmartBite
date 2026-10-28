@@ -146,8 +146,20 @@ class StockController extends Controller
     // Generates the next stock log ID.
     private function nextStockLogId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['stock_log_id_seq'])->n;
+        $number = DB::table('StockHistoryLog')
+            ->whereRaw('"StockLog_ID" ~ ?', ['^SLG[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("StockLog_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'SLG'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'SLG' . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

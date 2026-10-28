@@ -11,6 +11,9 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\WasteController;
 use Illuminate\Support\Facades\Route;
 
+
+
+
 Route::post('/login', [ApiAuthController::class, 'login']);
 Route::post('/logout', [ApiAuthController::class, 'logout'])->middleware('auth:sanctum');
 

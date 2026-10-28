@@ -188,8 +188,20 @@ class DemandPredictionController extends Controller
     // Generates the next demand prediction ID.
     private function nextPredictionId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['demand_prediction_id_seq'])->n;
+        $number = DB::table('DemandPrediction')
+            ->whereRaw('"Prediction_ID" ~ ?', ['^PRD[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("Prediction_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'PRD'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'PRD' . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

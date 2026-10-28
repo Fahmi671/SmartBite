@@ -64,9 +64,21 @@ class PrintJobController extends Controller
 
     private function nextPrintJobId(): string
     {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['print_job_id_seq'])->n;
+        $number = DB::table('PrintJob')
+            ->whereRaw('"Print_ID" ~ ?', ['^PRN[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("Print_ID" FROM 4) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return 'PRN'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return 'PRN' . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 
     private function format(PrintJob $job): array

@@ -126,14 +126,29 @@ class StaffAccountController extends Controller
 
     private function nextUserId(string $role): string
     {
-        [$sequence, $prefix] = match ($role) {
-            'Manager' => ['manager_id_seq', 'M'],
-            'Waiter' => ['waiter_id_seq', 'W'],
-            'KitchenStaff' => ['kitchenstaff_id_seq', 'K'],
+        $prefix = match ($role) {
+            'Manager' => 'M',
+            'Waiter' => 'W',
+            'KitchenStaff' => 'K',
+            default => throw new \InvalidArgumentException(
+                "Unknown staff role: {$role}"
+            ),
         };
 
-        $number = DB::selectOne('SELECT nextval(?) AS n', [$sequence])->n;
+        $number = DB::table('User')
+            ->whereRaw('"User_ID" ~ ?', ['^' . $prefix . '[0-9]+$'])
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("User_ID" FROM 2) AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return $prefix.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return $prefix . str_pad(
+            (string) $nextNumber,
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }

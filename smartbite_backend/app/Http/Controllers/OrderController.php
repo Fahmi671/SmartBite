@@ -257,14 +257,33 @@ class OrderController extends Controller
 
     private function nextId(string $prefix): string
     {
-        $sequence = match ($prefix) {
-            'ORD' => 'order_id_seq',
-            'OIT' => 'order_item_id_seq',
-            'OIM' => 'order_item_modifier_id_seq',
+        [$table, $column] = match ($prefix) {
+            'ORD' => ['Order', 'Order_ID'],
+            'OIT' => ['OrderItem', 'OrderItem_ID'],
+            'OIM' => ['OrderItemModifier', 'OrderItemModifier_ID'],
+            default => throw new \InvalidArgumentException(
+                "Unknown ID prefix: {$prefix}"
+            ),
         };
 
-        $number = DB::selectOne('SELECT nextval(?) AS n', [$sequence])->n;
+        $number = DB::table($table)
+            ->whereRaw(
+                '"' . $column . '" ~ ?',
+                ['^' . $prefix . '[0-9]+$']
+            )
+            ->selectRaw(
+                'MAX(CAST(SUBSTRING("' . $column . '" FROM ' .
+                (strlen($prefix) + 1) . ') AS BIGINT)) AS max_id'
+            )
+            ->value('max_id');
 
-        return $prefix.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+        $nextNumber = ($number ?? 0) + 1;
+
+        return $prefix . str_pad(
+            (string) $nextNumber,
+            5,
+            '0',
+            STR_PAD_LEFT
+        );
     }
 }
