@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Support\Ids;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
@@ -13,7 +13,7 @@ class CategoryController extends Controller
         $type = $request->query('type', 'menu') === 'inventory' ? 'inventory' : 'menu';
         $categoryType = $this->categoryType($type);
 
-        $categories = Category::where('CategoryType', $categoryType)->orderBy('CategoryName')->get();
+        $categories = Category::where('CategoryType', $categoryType)->orderBy('Category_ID')->get();
 
         return view('Category.ListCategory', [
             'categories' => $categories,
@@ -50,7 +50,7 @@ class CategoryController extends Controller
         }
 
         Category::create([
-            'Category_ID' => $this->nextCategoryId(),
+            'Category_ID' => Ids::make('category_id_seq', 'CAT', 3),
             'CategoryType' => $categoryType,
             'CategoryName' => $validated['category_name'],
         ]);
@@ -115,24 +115,5 @@ class CategoryController extends Controller
         return Category::where('CategoryType', $categoryType)
             ->whereRaw('LOWER("CategoryName") = ?', [strtolower($name)])
             ->exists();
-    }
-
-    private function nextCategoryId(): string
-    {
-        $number = DB::table('Category')
-            ->whereRaw('"Category_ID" ~ ?', ['^CAT[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Category_ID" FROM 4) AS INTEGER)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'CAT' . str_pad(
-            (string) $nextNumber,
-            3,
-            '0',
-            STR_PAD_LEFT
-        );
     }
 }

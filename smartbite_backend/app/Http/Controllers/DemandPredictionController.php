@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\DemandPrediction;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
-use App\Models\WasteLog;
+use App\Support\Ids;
+use App\Support\IngredientStock;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class DemandPredictionController extends Controller
@@ -31,7 +31,7 @@ class DemandPredictionController extends Controller
 
         $targetDate = now()->addDays($validated['days'])->toDateString();
         $ingredients = Ingredient::orderBy('IngredientName')->get();
-        [$openingToday, $latestClosing] = $this->fetchStockLevels();
+        $levels = IngredientStock::currentLevels();
 
         $results = [];
         $usedFallback = false;
@@ -51,11 +51,11 @@ class DemandPredictionController extends Controller
             }
 
             $predictedQuantity = round(max($dailyRate, 0) * $validated['days'], 2);
-            $mostRecentStock = $this->currentStock($ingredient->Ingredient_ID, $openingToday, $latestClosing) ?? 0.0;
+            $mostRecentStock = $levels->get($ingredient->Ingredient_ID) ?? 0.0;
             $recommendedPurchase = max(round($predictedQuantity - $mostRecentStock, 2), 0);
 
             DemandPrediction::create([
-                'Prediction_ID' => $this->nextPredictionId(),
+                'Prediction_ID' => Ids::make('demand_prediction_id_seq', 'PRD', 5),
                 'Ingredient_ID' => $ingredient->Ingredient_ID,
                 'PredictionDate' => now()->toDateString(),
                 'TargetDate' => $targetDate,
@@ -66,6 +66,7 @@ class DemandPredictionController extends Controller
             $results[] = [
                 'Ingredient' => $ingredient->IngredientName,
                 'Unit' => $ingredient->UnitOfMeasure,
+                'CurrentStock' => $levels->get($ingredient->Ingredient_ID),
                 'TargetDate' => $targetDate,
                 'PredictedQuantity' => $predictedQuantity,
                 'RecommendedPurchaseAmount' => $recommendedPurchase,
@@ -118,90 +119,11 @@ class DemandPredictionController extends Controller
     {
         $startDate = Carbon::today()->subDays($days)->toDateString();
 
-        $logsByDate = StockHistoryLog::where('Ingredient_ID', $ingredientId)
-            ->where('LogDate', '>=', $startDate)
-            ->get()
-            ->groupBy(fn ($log) => Carbon::parse($log->LogDate)->toDateString());
-
-        $wasteByDate = WasteLog::where('Ingredient_ID', $ingredientId)
-            ->where('LogDate', '>=', $startDate)
-            ->get()
-            ->groupBy(fn ($log) => Carbon::parse($log->LogDate)->toDateString())
-            ->map(fn ($logs) => (float) $logs->sum('QuantityWaste'));
-
-        $results = collect();
-
-        for ($i = $days; $i >= 1; $i--) {
-            $date = Carbon::today()->subDays($i)->toDateString();
-            $dayLogs = $logsByDate->get($date, collect());
-
-            $closing = $dayLogs->firstWhere('LogType', 'Closing');
-            if ($closing === null) {
-                continue;
-            }
-
-            $opening = (float) ($dayLogs->firstWhere('LogType', 'Opening')->Quantity ?? 0);
-            $restock = (float) $dayLogs->where('LogType', 'Restock')->sum('Quantity');
-            $waste = (float) $wasteByDate->get($date, 0.0);
-
-            // Clamp at 0 to avoid negative demand values.
-            $quantity = max($opening + $restock - (float) $closing->Quantity - $waste, 0);
-
-            $results->push([
+        return IngredientStock::dailyTotals($startDate, Carbon::yesterday()->toDateString(), $ingredientId)
+            ->whereNotNull('consumption')->map(fn ($row) => [
                 'ingredient_id' => $ingredientId,
-                'date' => $date,
-                'quantity' => round($quantity, 2),
-            ]);
-        }
-
-        return $results;
-    }
-
-    // One batch fetch for every ingredient's stock level at once (2 queries total).
-    private function fetchStockLevels(): array
-    {
-        $openingToday = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', now()->toDateString())
-            ->get()->keyBy('Ingredient_ID');
-
-        $latestClosing = StockHistoryLog::where('LogType', 'Closing')
-            ->orderByDesc('LogDate')
-            ->get()
-            ->groupBy('Ingredient_ID')
-            ->map(fn ($logs) => $logs->first());
-
-        return [$openingToday, $latestClosing];
-    }
-
-    // Current known stock: today's Opening if logged, else the most recent Closing on record, else null.
-    private function currentStock(string $ingredientId, Collection $openingToday, Collection $latestClosing): ?float
-    {
-        $opening = $openingToday->get($ingredientId)?->Quantity;
-        if ($opening !== null) {
-            return (float) $opening;
-        }
-
-        $closing = $latestClosing->get($ingredientId)?->Quantity;
-
-        return $closing !== null ? (float) $closing : null;
-    }
-
-    // Generates the next demand prediction ID.
-    private function nextPredictionId(): string
-    {
-        $number = DB::table('DemandPrediction')
-            ->whereRaw('"Prediction_ID" ~ ?', ['^PRD[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Prediction_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'PRD' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
+                'date' => $row->date,
+                'quantity' => (float) $row->consumption,
+            ])->values();
     }
 }

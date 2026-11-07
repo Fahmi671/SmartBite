@@ -37,8 +37,8 @@
                         </tr>
                     @endforeach
                     <tr>
-                        <td style="padding:12px 0 0; font-size:15px; font-weight:bold; color:#1a2e22;">Total</td>
-                        <td style="padding:12px 0 0; font-size:15px; font-weight:bold; color:#1a2e22; text-align:right;">RM {{ number_format($order->TotalAmount, 2) }}</td>
+                        <td style="padding:12px 0 0; font-size:15px; font-weight:bold; color:#1a2e22;">{{ $itemizedPayment ? 'Paid this payment' : 'Order total' }}</td>
+                        <td style="padding:12px 0 0; font-size:15px; font-weight:bold; color:#1a2e22; text-align:right;">RM {{ number_format($itemizedPayment && $payment ? $payment->AmountPaid : $order->TotalAmount, 2) }}</td>
                     </tr>
                 </table>
 

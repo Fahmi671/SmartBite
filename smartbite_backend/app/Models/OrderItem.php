@@ -22,6 +22,7 @@ class OrderItem extends Model
         'MenuItem_ID',
         'Quantity',
         'Subtotal',
+        'Remark',
     ];
 
     protected function casts(): array

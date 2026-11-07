@@ -5,18 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
+use App\Support\Ids;
+use App\Support\IngredientStock;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 class IngredientController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        [$openingToday, $latestClosing] = $this->fetchStockLevels();
+        $validated = $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:today']);
+        $date = $validated['date'] ?? today()->toDateString();
+        $levels = IngredientStock::currentLevels();
+        $dailyTotals = IngredientStock::dailyTotals($date, $date)->keyBy('ingredient_id');
 
-        $ingredients = Ingredient::with('category')->orderBy('IngredientName')->get()->map(function ($ingredient) use ($openingToday, $latestClosing) {
-            $stock = $this->currentStock($ingredient->Ingredient_ID, $openingToday, $latestClosing);
+        $ingredients = Ingredient::with('category')->orderBy('IngredientName')->get()->map(function ($ingredient) use ($levels) {
+            $stock = $levels->get($ingredient->Ingredient_ID);
 
             $ingredient->currentStock = $stock;
             $ingredient->isLowStock = $stock !== null && $stock < (float) $ingredient->MinimumTrigger;
@@ -24,7 +27,7 @@ class IngredientController extends Controller
             return $ingredient;
         });
 
-        return view('Inventory.ListIngredient', compact('ingredients'));
+        return view('Inventory.ListIngredient', compact('ingredients', 'date', 'dailyTotals'));
     }
 
     public function create()
@@ -42,7 +45,7 @@ class IngredientController extends Controller
             return back()->withErrors(['ingredient_name' => 'Ingredient already exists'])->withInput();
         }
 
-        $ingredientId = $this->nextIngredientId();
+        $ingredientId = Ids::make('ingredient_id_seq', 'ING', 3);
 
         Ingredient::create([
             'Ingredient_ID' => $ingredientId,
@@ -125,91 +128,26 @@ class IngredientController extends Controller
     private function upsertTodayOpening(string $ingredientId, float $quantity): void
     {
         $today = now();
-        $existing = StockHistoryLog::where('Ingredient_ID', $ingredientId)
-            ->where('LogType', 'Opening')
-            ->where('LogDate', $today->toDateString())
-            ->first();
+        IngredientStock::recordChange([$ingredientId], $today->toDateString(), function () use ($ingredientId, $quantity, $today) {
+            $existing = StockHistoryLog::where('Ingredient_ID', $ingredientId)
+                ->where('LogType', 'Opening')
+                ->where('LogDate', $today->toDateString())
+                ->first();
 
-        if ($existing) {
-            $existing->update(['Quantity' => $quantity]);
+            if ($existing) {
+                $existing->update(['Quantity' => $quantity]);
 
-            return;
-        }
+                return;
+            }
 
-        StockHistoryLog::create([
-            'StockLog_ID' => $this->nextStockLogId(),
-            'Ingredient_ID' => $ingredientId,
-            'LogDate' => $today->toDateString(),
-            'LogTime' => $today->toTimeString(),
-            'LogType' => 'Opening',
-            'Quantity' => $quantity,
-        ]);
-    }
-
-    private function nextIngredientId(): string
-    {
-        $number = DB::table('Ingredient')
-            ->whereRaw('"Ingredient_ID" ~ ?', ['^ING[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Ingredient_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'ING' . str_pad(
-            (string) $nextNumber,
-            3,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
-    // Generates the next stock log ID.
-    private function nextStockLogId(): string
-    {
-        $number = DB::table('StockHistoryLog')
-            ->whereRaw('"StockLog_ID" ~ ?', ['^SLG[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("StockLog_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'SLG' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
-    // One batch fetch for every ingredient's stock level at once (2 queries total).
-    private function fetchStockLevels(): array
-    {
-        $openingToday = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', now()->toDateString())
-            ->get()->keyBy('Ingredient_ID');
-
-        $latestClosing = StockHistoryLog::where('LogType', 'Closing')
-            ->orderByDesc('LogDate')
-            ->get()
-            ->groupBy('Ingredient_ID')
-            ->map(fn ($logs) => $logs->first());
-
-        return [$openingToday, $latestClosing];
-    }
-
-    // Current known stock: today's Opening if logged, else the most recent Closing on record, else null.
-    private function currentStock(string $ingredientId, Collection $openingToday, Collection $latestClosing): ?float
-    {
-        $opening = $openingToday->get($ingredientId)?->Quantity;
-        if ($opening !== null) {
-            return (float) $opening;
-        }
-
-        $closing = $latestClosing->get($ingredientId)?->Quantity;
-
-        return $closing !== null ? (float) $closing : null;
+            StockHistoryLog::create([
+                'StockLog_ID' => Ids::make('stock_log_id_seq', 'SLG', 5),
+                'Ingredient_ID' => $ingredientId,
+                'LogDate' => $today->toDateString(),
+                'LogTime' => $today->toTimeString(),
+                'LogType' => 'Opening',
+                'Quantity' => $quantity,
+            ]);
+        });
     }
 }

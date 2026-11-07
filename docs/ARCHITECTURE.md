@@ -83,7 +83,7 @@ Auth is the other deliberate split: session auth (web guard, cookies) and Sanctu
 | `ReceiptController` | Waiter (API) | `show()` (JSON), `pdf()` (DomPDF download, unused by the app), `email()` (sends the HTML receipt via SMTP, wrapped in try/catch so an SMTP failure returns a clean error instead of a 500) |
 | `PrintJobController` | Waiter · Kitchen (API) | Waiter: `store()` queues a print job; Kitchen: `pending()`/`markPrinted()` — the polling-queue backing the Bluetooth printer feature |
 | `DemandPredictionController` | Manager | `index()`/`generate()` — calls `PredictionService`, multiplies the returned daily rate by 1 or 7 days, computes recommended purchase amount |
-| `SalesAnalyticsController` | Manager | One `index()` method computes everything for the Analytics dashboard in a single page load: sales summary chart data, top-selling items, sales-by-payment-method breakdown, waste logs for a date, dine-in/takeaway order trend counts, and the full order history (with embedded payment + item detail for drill-down) — **not** separate tabs/AJAX calls to different controllers |
+| `SalesAnalyticsController` | Manager | One `index()` method computes everything for the Analytics dashboard in a single page load: sales summary chart data, top-selling items, sales-by-payment-method breakdown, daily, weekly or monthly waste logs with per-ingredient totals for weeks and months, dine-in/takeaway order trend counts, and the full order history (with embedded payment + item detail for drill-down) — **not** separate tabs/AJAX calls to different controllers |
 
 Plus:
 - `Controller.php` — Laravel's default empty base class.

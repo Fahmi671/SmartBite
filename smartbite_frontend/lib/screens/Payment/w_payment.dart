@@ -77,7 +77,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
-    List<Map<String, dynamic>>? selectedItems = _isSplitPayment ? _getSelectedItemsList() : null;
+    List<Map<String, dynamic>>? selectedItems = _isSplitPayment
+        ? _getSelectedItemsList()
+        : null;
 
     Navigator.push(
       context,
@@ -95,9 +97,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Payment'),
-      ),
+      appBar: AppBar(title: const Text('Payment')),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -126,7 +126,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 ),
                 const SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.background,
                     borderRadius: BorderRadius.circular(20),
@@ -139,9 +142,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 32),
-          
+
           // Split Payment Section
           Container(
             padding: const EdgeInsets.all(16),
@@ -157,19 +160,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   children: [
                     const Text(
                       'Split Payment',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Switch(
                       value: _isSplitPayment,
-                      onChanged: (value) {
-                        setState(() {
-                          _isSplitPayment = value;
-                        });
-                      },
+                      onChanged: widget.order['splitPaymentAllowed'] == false
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _isSplitPayment = value;
+                              });
+                            },
                       activeThumbColor: AppColors.primary,
                     ),
                   ],
                 ),
+                if (widget.order['splitPaymentAllowed'] == false)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'An earlier payment has no item breakdown. Pay the remaining balance in one payment.',
+                      style: TextStyle(color: Colors.deepOrange, fontSize: 13),
+                    ),
+                  ),
                 if (_isSplitPayment) ...[
                   const Divider(height: 32),
                   const Text(
@@ -195,11 +211,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               children: [
                                 Text(
                                   item['name'],
-                                  style: const TextStyle(fontWeight: FontWeight.w500),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                                 Text(
                                   'RM ${unitPrice.toStringAsFixed(2)} each',
-                                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               ],
                             ),
@@ -219,7 +240,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   onPressed: selectedQty > 0
                                       ? () {
                                           setState(() {
-                                            _selectedQuantities[orderItemId] = selectedQty - 1;
+                                            _selectedQuantities[orderItemId] =
+                                                selectedQty - 1;
                                           });
                                         }
                                       : null,
@@ -228,7 +250,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   '$selectedQty / $originalQty',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 IconButton(
@@ -238,7 +262,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   onPressed: selectedQty < originalQty
                                       ? () {
                                           setState(() {
-                                            _selectedQuantities[orderItemId] = selectedQty + 1;
+                                            _selectedQuantities[orderItemId] =
+                                                selectedQty + 1;
                                           });
                                         }
                                       : null,
@@ -257,7 +282,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.surfaceTint,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                      border: Border.all(
+                        color: AppColors.primary.withOpacity(0.3),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -278,23 +305,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ],
             ),
           ),
-          
+
           const SizedBox(height: 32),
           const Text(
             'Payment Method',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
-          
+
           Row(
             children: [
-              Expanded(
-                child: _buildMethodOption('Cash', Icons.payments),
-              ),
+              Expanded(child: _buildMethodOption('Cash', Icons.payments)),
               const SizedBox(width: 16),
-              Expanded(
-                child: _buildMethodOption('QR Pay', Icons.qr_code_2),
-              ),
+              Expanded(child: _buildMethodOption('QR Pay', Icons.qr_code_2)),
             ],
           ),
         ],
@@ -323,7 +346,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ),
             onPressed: _goToConfirmation,
-            child: const Text('NEXT', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text(
+              'NEXT',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ),
@@ -332,7 +358,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Widget _buildMethodOption(String title, IconData icon) {
     final isSelected = _paymentMethod == title;
-    
+
     return GestureDetector(
       onTap: () {
         setState(() {

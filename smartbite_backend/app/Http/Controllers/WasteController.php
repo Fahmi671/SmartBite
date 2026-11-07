@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\WasteLog;
+use App\Support\Ids;
+use App\Support\IngredientStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class WasteController extends Controller
 {
@@ -16,38 +18,35 @@ class WasteController extends Controller
     {
         $validated = $request->validate([
             'ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
-            'quantity' => 'required|numeric|gt:0',
+            'quantity' => 'required|numeric|gt:0|decimal:0,2',
             'reason' => 'required|in:'.implode(',', self::REASONS),
         ]);
 
-        $wasteLog = WasteLog::create([
-            'WasteLog_ID' => $this->nextWasteLogId(),
-            'KitchenStaff_User_ID' => Auth::id(),
-            'Ingredient_ID' => $validated['ingredient_id'],
-            'QuantityWaste' => $validated['quantity'],
-            'Reason' => $validated['reason'],
-            'LogDate' => now()->toDateString(),
-        ]);
+        $date = today()->toDateString();
+        $wasteLog = IngredientStock::recordChange(
+            [$validated['ingredient_id']], $date,
+            function () use ($validated, $date) {
+                $id = $validated['ingredient_id'];
+                $available = IngredientStock::currentLevels($id)->get($id);
+                if ($available === null) {
+                    throw ValidationException::withMessages(['quantity' => 'Save an opening stock count before logging waste.']);
+                }
+                if ($validated['quantity'] > $available) {
+                    throw ValidationException::withMessages(['quantity' => "Waste exceeds the available stock ($available)."]);
+                }
+
+                return WasteLog::create([
+                    'WasteLog_ID' => Ids::make('waste_log_id_seq', 'WST', 5),
+                    'KitchenStaff_User_ID' => Auth::id(),
+                    'Ingredient_ID' => $id,
+                    'QuantityWaste' => $validated['quantity'],
+                    'Reason' => $validated['reason'],
+                    'LogDate' => $date,
+                ]);
+            }
+        );
 
         return response()->json($wasteLog, 201);
     }
 
-    private function nextWasteLogId(): string
-    {
-        $number = DB::table('WasteLog')
-            ->whereRaw('"WasteLog_ID" ~ ?', ['^WST[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("WasteLog_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'WST' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
 }

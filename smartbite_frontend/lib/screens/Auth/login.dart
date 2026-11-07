@@ -35,6 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     ApiClient.role = body['role'] as String;
+    ApiClient.userName = (body['user'] as Map<String, dynamic>?)?['User_FullName'] as String?;
     ApiClient.setToken(body['token'] as String);
     return null; // no error
   }

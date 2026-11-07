@@ -20,7 +20,18 @@ class SalesAnalyticsController extends Controller
 
         $salesStart = $request->query('sales_start') ?: now()->subDays(6)->toDateString();
         $salesEnd = $request->query('sales_end') ?: now()->toDateString();
-        $wasteDate = $request->query('waste_date') ?: now()->toDateString();
+        $wasteFilters = $request->validate([
+            'waste_date' => 'nullable|date_format:Y-m-d',
+            'waste_period' => 'nullable|in:daily,weekly,monthly',
+        ]);
+        $wasteDate = $wasteFilters['waste_date'] ?? today()->toDateString();
+        $wastePeriod = $wasteFilters['waste_period'] ?? 'daily';
+        $anchor = Carbon::parse($wasteDate)->toImmutable();
+        [$wasteStart, $wasteEnd] = match ($wastePeriod) {
+            'weekly' => [$anchor->startOfWeek(Carbon::MONDAY), $anchor->endOfWeek(Carbon::SUNDAY)],
+            'monthly' => [$anchor->startOfMonth(), $anchor->endOfMonth()],
+            default => [$anchor, $anchor],
+        };
         $trendStart = $request->query('trend_start') ?: now()->subDays(6)->toDateString();
         $trendEnd = $request->query('trend_end') ?: now()->toDateString();
         $historyStart = $request->query('history_start') ?: now()->toDateString();
@@ -29,12 +40,16 @@ class SalesAnalyticsController extends Controller
         [$summaryLabels, $summaryTotals, $grossSales] = $this->salesSummary($salesStart, $salesEnd, $waiterId);
         [$topItems, $itemChartLabels, $itemChartDatasets] = $this->salesByItem($salesStart, $salesEnd, $waiterId);
         $paymentBreakdown = $this->salesByPayment($salesStart, $salesEnd, $waiterId);
-        $wasteLogs = WasteLog::with('ingredient')->where('LogDate', $wasteDate)->get();
+        $wasteLogs = WasteLog::with('ingredient')
+            ->whereBetween('LogDate', [$wasteStart->toDateString(), $wasteEnd->toDateString()])
+            ->orderByDesc('LogDate')->orderBy('WasteLog_ID')->get();
+        $wasteGroups = $wasteLogs->groupBy('Ingredient_ID')->sortBy(fn ($logs) => $logs->first()->ingredient?->IngredientName);
         [$dineInCount, $takeawayCount] = $this->orderTrends($trendStart, $trendEnd);
         $orderHistory = $this->orderHistory($historyStart, $historyEnd, $waiterId);
 
         return view('Analytics.AnalyticsDashboard', compact(
             'waiters', 'waiterId', 'salesStart', 'salesEnd', 'wasteDate', 'trendStart', 'trendEnd',
+            'wastePeriod', 'wasteStart', 'wasteEnd', 'wasteGroups',
             'historyStart', 'historyEnd', 'summaryLabels', 'summaryTotals', 'grossSales',
             'topItems', 'itemChartLabels', 'itemChartDatasets', 'paymentBreakdown', 'wasteLogs',
             'dineInCount', 'takeawayCount', 'orderHistory'

@@ -49,12 +49,16 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
   // Polls for pending print jobs and prints them via the connected printer.
   Future<void> _pollPrintJobs() async {
     if (_polling) return;
+    // The home screen stays mounted while staff use the menu and stock screens.
+    if (!mounted) return;
     _polling = true;
     try {
       final jobs = await _fetchPendingPrintJobs();
       for (final job in jobs) {
+        if (!mounted) return;
         final printed = await _printJob(job);
         if (!printed) break;
+        if (!mounted) return;
 
         await _markPrintJobPrinted(job['Print_ID'] as String);
         if (!mounted) return;
@@ -66,7 +70,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
           ),
         );
       }
-    } on OrderServiceException {
+    } on Exception {
       // Silently retry next tick.
     } finally {
       _polling = false;
@@ -100,41 +104,59 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     final generator = Generator(PaperSize.mm58, profile);
     final bytes = <int>[];
 
-    bytes.addAll(generator.text(
-      (job['Title'] as String?) ?? '',
-      styles: const PosStyles(
-        align: PosAlign.center,
-        bold: true,
-        height: PosTextSize.size2,
-        width: PosTextSize.size2,
-      ),
-    ));
-
     final subtitle = job['Subtitle'] as String?;
-    if (subtitle != null && subtitle.isNotEmpty) {
-      for (final line in subtitle.split('\n')) {
-        bytes.addAll(generator.text(line, styles: const PosStyles(align: PosAlign.center)));
+    final title = (job['Title'] as String?) ?? '';
+    final printedAt = _formatPrintedAt(DateTime.now());
+
+    final items = ((job['Items'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
+    bool isDrink(Map<String, dynamic> item) =>
+        (item['category'] as String? ?? '').trim().toLowerCase() == 'minuman';
+    final foodItems = items.where((item) => !isDrink(item)).toList();
+    final drinkItems = items.where(isDrink).toList();
+    void addSection(String heading, List<Map<String, dynamic>> sectionItems) {
+      bytes.addAll(generator.text(
+        title,
+        styles: const PosStyles(
+          align: PosAlign.center,
+          bold: true,
+          height: PosTextSize.size2,
+          width: PosTextSize.size2,
+        ),
+      ));
+      if (subtitle != null && subtitle.isNotEmpty) {
+        for (final line in subtitle.split('\n')) {
+          bytes.addAll(generator.text(line, styles: const PosStyles(align: PosAlign.center)));
+        }
+      }
+      bytes.addAll(generator.text(printedAt, styles: const PosStyles(align: PosAlign.center)));
+      bytes.addAll(generator.hr());
+      bytes.addAll(generator.text(heading, styles: const PosStyles(align: PosAlign.center, bold: true)));
+      bytes.addAll(generator.hr());
+
+      for (final item in sectionItems) {
+        final modifiers = (item['modifiers'] as List?) ?? const [];
+        final remark = (item['remark'] as String?) ?? '';
+        final label = item['label'] as String?;
+
+        final name = '${item['quantity']}x ${item['name']}${label != null ? '  [$label]' : ''}';
+        bytes.addAll(generator.text(name, styles: const PosStyles(bold: true)));
+        for (final modifier in modifiers) {
+          bytes.addAll(generator.text('  - $modifier'));
+        }
+        if (remark.isNotEmpty) {
+          bytes.addAll(generator.text('  Note: $remark'));
+        }
       }
     }
-    bytes.addAll(generator.text(_formatPrintedAt(DateTime.now()), styles: const PosStyles(align: PosAlign.center)));
-    bytes.addAll(generator.hr());
 
-    final items = (job['Items'] as List?) ?? const [];
-    for (final raw in items) {
-      final item = raw as Map<String, dynamic>;
-      final modifiers = (item['modifiers'] as List?) ?? const [];
-      final remark = (item['remark'] as String?) ?? '';
-      final label = item['label'] as String?;
-
-      final name = '${item['quantity']}x ${item['name']}${label != null ? '  [$label]' : ''}';
-      bytes.addAll(generator.text(name, styles: const PosStyles(bold: true)));
-      for (final modifier in modifiers) {
-        bytes.addAll(generator.text('  - $modifier'));
-      }
-      if (remark.isNotEmpty) {
-        bytes.addAll(generator.text('  Note: $remark'));
-      }
+    if (foodItems.isNotEmpty) addSection('MAKANAN', foodItems);
+    if (foodItems.isNotEmpty && drinkItems.isNotEmpty) {
+      bytes.addAll(generator.hr(ch: '='));
+      bytes.addAll(generator.text('CUT HERE', styles: const PosStyles(align: PosAlign.center, bold: true)));
+      bytes.addAll(generator.hr(ch: '='));
     }
+    if (drinkItems.isNotEmpty) addSection('MINUMAN', drinkItems);
 
     bytes.addAll(generator.hr());
     bytes.addAll(generator.feed(2));
@@ -183,8 +205,8 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Siti Nurhaliza',
+                      Text(
+                        ApiClient.greetingName,
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,

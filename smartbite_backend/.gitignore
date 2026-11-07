@@ -3,6 +3,7 @@
 .env
 .env.backup
 .env.production
+.env.new
 .phpactor.json
 .phpunit.result.cache
 /.fleet

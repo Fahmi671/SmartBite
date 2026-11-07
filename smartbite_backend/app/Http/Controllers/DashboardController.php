@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Ingredient;
 use App\Models\Order;
 use App\Models\Payment;
-use App\Models\StockHistoryLog;
 use App\Models\User;
+use App\Support\IngredientStock;
 
 class DashboardController extends Controller
 {
@@ -18,18 +18,9 @@ class DashboardController extends Controller
         $todaysSales = (float) $todaysPayments->sum('AmountPaid');
         $todaysTransactionCount = $todaysPayments->count();
 
-        $openingToday = StockHistoryLog::where('LogType', 'Opening')->where('LogDate', $today)
-            ->get()->keyBy('Ingredient_ID');
-
-        $latestClosing = StockHistoryLog::where('LogType', 'Closing')
-            ->orderByDesc('LogDate')
-            ->get()
-            ->groupBy('Ingredient_ID')
-            ->map(fn ($logs) => $logs->first());
-
-        $lowStockCount = Ingredient::get()->filter(function ($ingredient) use ($openingToday, $latestClosing) {
-            $opening = $openingToday->get($ingredient->Ingredient_ID)?->Quantity;
-            $stock = $opening !== null ? (float) $opening : $latestClosing->get($ingredient->Ingredient_ID)?->Quantity;
+        $levels = IngredientStock::currentLevels();
+        $lowStockCount = Ingredient::get()->filter(function ($ingredient) use ($levels) {
+            $stock = $levels->get($ingredient->Ingredient_ID);
 
             return $stock !== null && (float) $stock < (float) $ingredient->MinimumTrigger;
         })->count();

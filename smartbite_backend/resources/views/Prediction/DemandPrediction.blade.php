@@ -197,7 +197,7 @@
             <a href="/prediction/demandprediction" class="nav-pill active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
             <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
-        <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
+        @include('Auth.LogoutButton')
     </header>
 
     <div class="layout-container">
@@ -239,6 +239,7 @@
                             <th>Unit</th>
                             <th>Target Date</th>
                             <th style="text-align: right;">Predicted Quantity</th>
+                            <th style="text-align: right;">Current Stock</th>
                             <th style="text-align: right;">Recommended Purchase Amount</th>
                         </tr>
                     </thead>
@@ -287,7 +288,8 @@
                     <td>${row.Unit}</td>
                     <td>${row.TargetDate}</td>
                     <td style="text-align: right; font-weight: 500;">${row.PredictedQuantity}</td>
-                    <td class="${row.RecommendedPurchaseAmount > 0 ? 'highlight-text' : ''}" style="text-align: right; ${row.RecommendedPurchaseAmount > 0 ? '' : 'color: var(--text-muted);'}">${row.RecommendedPurchaseAmount > 0 ? '+' + row.RecommendedPurchaseAmount + ' ' + row.Unit : 'None (Stock Sufficient)'}</td>
+                    <td style="text-align: right;">${row.CurrentStock ?? 'No count (assumed 0)'}</td>
+                    <td class="${row.RecommendedPurchaseAmount > 0 ? 'highlight-text' : ''}" style="text-align: right; ${row.RecommendedPurchaseAmount > 0 ? '' : 'color: var(--text-muted);'}">${row.RecommendedPurchaseAmount > 0 ? '+' + row.RecommendedPurchaseAmount + ' ' + row.Unit : '0 ' + row.Unit}</td>
                 </tr>
             `).join('');
 

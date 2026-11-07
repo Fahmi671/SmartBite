@@ -59,8 +59,8 @@
                 </tr>
             @endforeach
             <tr class="total-row">
-                <td colspan="2">Total</td>
-                <td>RM {{ number_format($order->TotalAmount, 2) }}</td>
+                <td colspan="2">{{ $itemizedPayment ? 'Paid this payment' : 'Order total' }}</td>
+                <td>RM {{ number_format($itemizedPayment && $payment ? $payment->AmountPaid : $order->TotalAmount, 2) }}</td>
             </tr>
         </tbody>
     </table>

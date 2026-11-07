@@ -179,6 +179,62 @@
             background-color: #bbf7d0;
             color: #166534;
         }
+
+        .consumption-report {
+            margin-top: 24px;
+            scroll-margin-top: calc(var(--nav-h) + 16px);
+        }
+        .consumption-header, .consumption-filter {
+            display: flex;
+            align-items: end;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .consumption-header {
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .consumption-header h2 { font-size: 1.2rem; }
+        .consumption-header p, .consumption-note {
+            margin-top: 6px;
+            color: var(--text-muted);
+            font-size: .9rem;
+            line-height: 1.5;
+        }
+        .consumption-filter label {
+            display: grid;
+            gap: 6px;
+            font-size: .85rem;
+            font-weight: 600;
+        }
+        .consumption-filter input {
+            padding: 9px 12px;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            background: var(--white);
+            color: var(--text-main);
+            font: inherit;
+        }
+        .consumption-filter :focus-visible {
+            outline: 2px solid var(--green-700);
+            outline-offset: 2px;
+        }
+        .consumption-table {
+            overflow-x: auto;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+        }
+        .consumption-table thead { background: #f1f5ec; }
+        .consumption-table :is(th, td):nth-child(n+3) {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .consumption-table td:first-child { font-weight: 600; }
+        .consumption-table td:nth-child(7) { color: var(--green-800); font-weight: 700; }
+        .consumption-table td .pending { color: var(--text-muted); font-weight: 400; }
+        .consumption-table tr:last-child td { border-bottom: 0; }
+        .consumption-empty { padding: 24px; text-align: center; color: var(--text-muted); }
+        .consumption-note { margin-top: 12px; }
     </style>
 </head>
 <body>
@@ -193,7 +249,7 @@
             <a href="/prediction/demandprediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
             <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
-        <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
+        @include('Auth.LogoutButton')
     </header>
 
     <div class="layout-container">
@@ -253,6 +309,40 @@
                     </table>
                 </div>
             </div>
+            <section class="card consumption-report" id="daily-consumption" aria-labelledby="consumption-title">
+                <div class="consumption-header">
+                    <div>
+                        <h2 id="consumption-title">Daily ingredient consumption</h2>
+                        <p>Kitchen stock and waste entries for {{ \Illuminate\Support\Carbon::parse($date)->format('j M Y') }}.</p>
+                    </div>
+                    <form class="consumption-filter" method="get" action="#daily-consumption">
+                        <label>Log date <input type="date" name="date" required value="{{ $date }}" max="{{ today()->toDateString() }}"></label>
+                        <button class="add-btn" type="submit">View day</button>
+                    </form>
+                </div>
+                <div class="consumption-table">
+                    @if ($dailyTotals->isNotEmpty())
+                    <table class="data-table" aria-labelledby="consumption-title">
+                        <thead><tr><th>Ingredient</th><th>Unit</th><th>Opening</th><th>Restocks</th><th>Closing</th><th>Waste</th><th>Consumed</th></tr></thead>
+                        <tbody>
+                            @foreach ($ingredients->filter(fn ($item) => $dailyTotals->has($item->Ingredient_ID)) as $item)
+                                @php($day = $dailyTotals[$item->Ingredient_ID])
+                                <tr>
+                                    <td>{{ $item->IngredientName }}</td><td>{{ $item->UnitOfMeasure }}</td>
+                                    @foreach (['opening', 'restocks', 'closing', 'waste'] as $field)
+                                        <td>{{ $day->$field === null ? '—' : number_format($day->$field, 2) }}</td>
+                                    @endforeach
+                                    <td>@if ($day->consumption === null)<span class="pending">Awaiting close</span>@else{{ number_format($day->consumption, 2) }}@endif</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @else
+                        <p class="consumption-empty">No stock or waste entries for this date.</p>
+                    @endif
+                </div>
+                <p class="consumption-note"><strong>Consumed</strong> = opening + restocks − closing − waste.</p>
+            </section>
         </main>
     </div>
 </body>

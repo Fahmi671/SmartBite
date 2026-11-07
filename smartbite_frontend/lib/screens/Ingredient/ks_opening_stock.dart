@@ -20,7 +20,9 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
   void initState() {
     super.initState();
     _controllers = widget.ingredients
-        .map((ingredient) => TextEditingController(text: ingredient['openingQty'].toString()))
+        .map((ingredient) => TextEditingController(
+              text: (ingredient['openingQty'] ?? ingredient['previousClosing'] ?? 0.0).toString(),
+            ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
   }

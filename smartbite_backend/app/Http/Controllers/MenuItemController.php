@@ -6,15 +6,15 @@ use App\Models\Category;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
 use App\Models\Modifier;
+use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class MenuItemController extends Controller
 {
     public function index()
     {
-        $menuItems = MenuItem::with('category')->orderBy('ItemName')->get();
+        $menuItems = MenuItem::with('category')->orderBy('Category_ID')->orderBy('ItemName')->get();
 
         return view('Menu.ListMenuItem', compact('menuItems'));
     }
@@ -35,7 +35,7 @@ class MenuItemController extends Controller
             return back()->withErrors(['item_name' => 'Item already exists'])->withInput();
         }
 
-        $menuItemId = $this->nextMenuItemId();
+        $menuItemId = Ids::make('menu_item_id_seq', 'ITM', 3);
 
         MenuItem::create([
             'MenuItem_ID' => $menuItemId,
@@ -46,7 +46,7 @@ class MenuItemController extends Controller
             'IsAvailable' => true,
         ]);
 
-        $this->syncModifiers($menuItemId, $validated['modifier_ids']);
+        $this->syncModifiers($menuItemId, $validated['modifier_ids'] ?? []);
 
         return redirect('/menu/listmenuitem')->with('success', 'Successfully Added');
     }
@@ -87,7 +87,7 @@ class MenuItemController extends Controller
             'IsAvailable' => $request->boolean('is_available'),
         ]);
 
-        $this->syncModifiers($id, $validated['modifier_ids']);
+        $this->syncModifiers($id, $validated['modifier_ids'] ?? []);
 
         return redirect('/menu/viewmenuitem/'.$id)->with('success', 'Successfully Edited');
     }
@@ -153,36 +153,10 @@ class MenuItemController extends Controller
 
         foreach ($modifierIds as $modifierId) {
             MenuItemModifier::create([
-                'MenuItemModifier_ID' => $this->nextMenuItemModifierId(),
+                'MenuItemModifier_ID' => Ids::make('menu_item_modifier_id_seq', 'MIM', 3),
                 'MenuItem_ID' => $menuItemId,
                 'Modifier_ID' => $modifierId,
             ]);
         }
-    }
-
-    private function nextMenuItemId(): string
-    {
-        $number = DB::table('MenuItem')
-            ->whereRaw('"MenuItem_ID" ~ ?', ['^ITM[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("MenuItem_ID" FROM 4) AS INTEGER)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'ITM' . str_pad(
-            (string) $nextNumber,
-            3,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
-    private function nextMenuItemModifierId(): string
-    {
-        $number = DB::selectOne('SELECT nextval(?) AS n', ['menu_item_modifier_id_seq'])->n;
-
-        return 'MIM'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
     }
 }

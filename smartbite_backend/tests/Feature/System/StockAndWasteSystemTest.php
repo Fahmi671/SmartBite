@@ -1,0 +1,285 @@
+<?php
+
+namespace Tests\Feature\System;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\SystemTestCase;
+
+class StockAndWasteSystemTest extends SystemTestCase
+{
+    private function opening(array $entries): TestResponse
+    {
+        return $this->apiAs($this->kitchen)->postJson('/api/stock/opening', ['entries' => $entries]);
+    }
+
+    private function restock(string $ingredientId, float $quantity): TestResponse
+    {
+        return $this->apiAs($this->kitchen)
+            ->postJson('/api/stock/restock', ['ingredient_id' => $ingredientId, 'quantity' => $quantity]);
+    }
+
+    private function closing(array $entries): TestResponse
+    {
+        return $this->apiAs($this->kitchen)->postJson('/api/stock/closing', ['entries' => $entries]);
+    }
+
+    private function waste(string $ingredientId, float $quantity, string $reason = 'Spoiled'): TestResponse
+    {
+        return $this->apiAs($this->kitchen)
+            ->postJson('/api/waste', ['ingredient_id' => $ingredientId, 'quantity' => $quantity, 'reason' => $reason]);
+    }
+
+    private function stockIndex(): array
+    {
+        return $this->apiAs($this->kitchen)->getJson('/api/ingredients')->assertOk()->json();
+    }
+
+    private function stockFor(string $ingredientId): array
+    {
+        return collect($this->stockIndex())->firstWhere('Ingredient_ID', $ingredientId);
+    }
+
+    // ----------------------------------------------------------- stock hub
+
+    public function test_stock_hub_lists_every_ingredient_with_empty_day_fields(): void
+    {
+        $index = $this->stockIndex();
+
+        $this->assertCount(2, $index);
+        $this->assertSame('Chicken', $index[0]['IngredientName']);
+        $this->assertSame('Rice', $index[1]['IngredientName']);
+
+        $rice = $this->stockFor('ING001');
+        $this->assertNull($rice['openingQty']);
+        $this->assertNull($rice['closingQty']);
+        $this->assertNull($rice['previousClosing']);
+        $this->assertMoney(0, $rice['restockToday']);
+        $this->assertMoney(0, $rice['wasteToday']);
+    }
+
+    public function test_opening_stock_is_saved_and_shown(): void
+    {
+        $this->opening([
+            ['ingredient_id' => 'ING001', 'quantity' => 10],
+            ['ingredient_id' => 'ING002', 'quantity' => 4],
+        ])->assertOk();
+
+        $this->assertMoney(10, $this->stockFor('ING001')['openingQty']);
+        $this->assertMoney(4, $this->stockFor('ING002')['openingQty']);
+
+        $this->assertSame(2, DB::table('StockHistoryLog')->where('LogType', 'Opening')->count());
+    }
+
+    public function test_saving_opening_again_replaces_the_days_entry(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 12]])->assertOk();
+
+        $logs = DB::table('StockHistoryLog')->where('Ingredient_ID', 'ING001')->where('LogType', 'Opening')->get();
+        $this->assertCount(1, $logs);
+        $this->assertMoney(12, $logs[0]->Quantity);
+    }
+
+    public function test_restock_is_added_to_the_days_total(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $this->restock('ING001', 5)->assertOk();
+        $this->restock('ING001', 2.5)->assertOk();
+
+        $this->assertMoney(7.5, $this->stockFor('ING001')['restockToday']);
+    }
+
+    public function test_closing_computes_consumption_including_waste(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $this->restock('ING001', 5)->assertOk();
+        $this->waste('ING001', 1)->assertCreated();
+
+        $response = $this->closing([['ingredient_id' => 'ING001', 'quantity' => 8]])->assertOk();
+
+        // 10 opening + 5 restock - 8 closing - 1 waste = 6 consumed
+        $this->assertMoney(6, $response->json('consumption.ING001'));
+
+        $rice = $this->stockFor('ING001');
+        $this->assertMoney(10, $rice['openingQty']);
+        $this->assertMoney(8, $rice['closingQty']);
+        $this->assertMoney(5, $rice['restockToday']);
+        $this->assertMoney(1, $rice['wasteToday']);
+    }
+
+    public function test_manager_sees_movements_current_stock_and_historical_consumption(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $this->restock('ING001', 5)->assertOk();
+        $this->waste('ING001', 1)->assertCreated();
+        $this->assertMoney(14, \App\Support\IngredientStock::currentLevels()->get('ING001'));
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 3]])->assertOk();
+        $date = today()->toDateString();
+        \Illuminate\Support\Carbon::setTestNow(now()->addDay());
+        $manager = $this->actingAs($this->manager);
+        $report = $manager->get('/inventory/listinventory?date='.$date)->assertOk();
+        $this->assertMoney(11, $report->viewData('dailyTotals')['ING001']->consumption);
+        $this->assertMoney(3, $report->viewData('ingredients')->firstWhere('Ingredient_ID', 'ING001')->currentStock);
+        $manager->get('/dashboard')->assertOk()->assertViewHas('lowStockCount', 1);
+        $forecast = $manager->postJson('/prediction/demandprediction/generate', ['days' => 1])->assertOk();
+        $rice = collect($forecast->json('results'))->firstWhere('Ingredient', 'Rice');
+        $this->assertMoney(8, $rice['RecommendedPurchaseAmount']);
+    }
+
+    public function test_closing_cannot_exceed_opening_plus_restock(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 11]])
+            ->assertUnprocessable();
+
+        $this->assertSame(0, DB::table('StockHistoryLog')->where('LogType', 'Closing')->count());
+    }
+
+    public function test_closing_cannot_be_negative(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => -1]])->assertUnprocessable();
+
+        $this->assertSame(0, DB::table('StockHistoryLog')->where('LogType', 'Closing')->count());
+    }
+
+    public function test_saving_closing_again_replaces_it_and_recomputes(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 8]])->assertOk();
+        $response = $this->closing([['ingredient_id' => 'ING001', 'quantity' => 9]])->assertOk();
+
+        $logs = DB::table('StockHistoryLog')->where('Ingredient_ID', 'ING001')->where('LogType', 'Closing')->get();
+        $this->assertCount(1, $logs);
+        $this->assertMoney(9, $logs[0]->Quantity);
+        $this->assertMoney(1, $response->json('consumption.ING001'));
+    }
+
+    public function test_waste_cannot_exceed_recorded_stock(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 2]])->assertOk();
+        $this->waste('ING001', 5)->assertUnprocessable();
+
+        $this->assertSame(0, DB::table('WasteLog')->count());
+    }
+
+    public function test_closing_requires_a_saved_opening_even_when_zero(): void
+    {
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 0]])
+            ->assertUnprocessable()->assertJsonValidationErrors('entries');
+        $this->assertSame(0, DB::table('StockHistoryLog')->where('LogType', 'Closing')->count());
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 0]])->assertOk();
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 0]])->assertOk();
+    }
+
+    public function test_closing_subtracts_waste_from_its_maximum_and_rejects_a_batch_atomically(): void
+    {
+        $this->opening([
+            ['ingredient_id' => 'ING001', 'quantity' => 10],
+            ['ingredient_id' => 'ING002', 'quantity' => 4],
+        ])->assertOk();
+        $this->waste('ING001', 5)->assertCreated();
+        $this->closing([
+            ['ingredient_id' => 'ING002', 'quantity' => 2],
+            ['ingredient_id' => 'ING001', 'quantity' => 8],
+        ])->assertUnprocessable();
+        $this->assertSame(0, DB::table('StockHistoryLog')->where('LogType', 'Closing')->count());
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 5]])
+            ->assertOk()->assertJsonPath('consumption.ING001', 0);
+    }
+
+    public function test_later_changes_cannot_invalidate_the_closing_count(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 8]])->assertOk();
+        $this->waste('ING001', 3)->assertUnprocessable();
+        $this->assertSame(0, DB::table('WasteLog')->count());
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 7]])->assertUnprocessable();
+        $this->assertMoney(10, $this->stockFor('ING001')['openingQty']);
+        $this->waste('ING001', 2)->assertCreated();
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 8]])
+            ->assertOk()->assertJsonPath('consumption.ING001', 0);
+    }
+
+    public function test_decimal_stock_balance_is_accepted(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 0.1]])->assertOk();
+        $this->restock('ING001', 0.2)->assertOk();
+        $this->waste('ING001', 0.1)->assertCreated();
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 0.2]])->assertOk();
+    }
+
+    public function test_yesterdays_closing_is_shown_as_previous_closing(): void
+    {
+        DB::table('StockHistoryLog')->insert([
+            'StockLog_ID' => 'SLG09999',
+            'Ingredient_ID' => 'ING001',
+            'LogDate' => now()->subDay()->toDateString(),
+            'LogTime' => '22:00:00',
+            'LogType' => 'Closing',
+            'Quantity' => 7.5,
+        ]);
+
+        $this->assertMoney(7.5, $this->stockFor('ING001')['previousClosing']);
+    }
+
+    public function test_stock_endpoints_validate_their_input(): void
+    {
+        $this->opening([['ingredient_id' => 'ING999', 'quantity' => 1]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('entries');
+
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => -1]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('entries.0.quantity');
+
+        $this->restock('ING001', 0)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quantity');
+
+        $this->restock('ING999', 1)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ingredient_id');
+    }
+
+    // ----------------------------------------------------------------- waste
+
+    public function test_kitchen_can_log_waste(): void
+    {
+        $response = $this->waste('ING002', 1.5, 'Expired')->assertCreated()->json();
+
+        $this->assertMatchesRegularExpression('/^WST\d{5}$/', $response['WasteLog_ID']);
+        $this->assertSame('K001', $response['KitchenStaff_User_ID']);
+        $this->assertSame('Expired', $response['Reason']);
+
+        $this->assertDatabaseHas('WasteLog', [
+            'WasteLog_ID' => $response['WasteLog_ID'],
+            'Ingredient_ID' => 'ING002',
+            'QuantityWaste' => 1.5,
+            'LogDate' => now()->toDateString(),
+        ]);
+
+        $this->assertMoney(1.5, $this->stockFor('ING002')['wasteToday']);
+    }
+
+    public function test_waste_payload_is_validated(): void
+    {
+        $this->waste('ING001', 1, 'Because')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reason');
+
+        $this->waste('ING001', 0)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quantity');
+
+        $this->waste('ING999', 1)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ingredient_id');
+
+        $this->assertSame(0, DB::table('WasteLog')->count());
+    }
+}

@@ -2,10 +2,9 @@
 
 namespace App\Providers;
 
+use App\Database\PgsqlConnection;
+use Illuminate\Database\Connection;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Database\Events\QueryExecuted;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,7 +22,9 @@ class AppServiceProvider extends ServiceProvider
     
     public function boot(): void
     {
-        // Temporarily disabled for performance testing.
+        // Boolean columns break under emulated prepares unless the connection
+        // sends 'true'/'false' instead of Laravel's default bool -> int.
+        Connection::resolverFor('pgsql', fn ($pdo, $database, $prefix, $config) => new PgsqlConnection($pdo, $database, $prefix, $config));
     }
 
 }

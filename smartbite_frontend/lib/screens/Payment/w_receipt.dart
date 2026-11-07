@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/screens/Order/w_order_details.dart';
 
 class ReceiptScreen extends StatefulWidget {
   final String orderId;
@@ -8,12 +9,14 @@ class ReceiptScreen extends StatefulWidget {
   final String? paymentId;
   // True when arriving right after a live payment; changes where "finish" navigates to.
   final bool justPaid;
+  final bool orderFullyPaid;
 
   const ReceiptScreen({
     super.key,
     required this.orderId,
     this.paymentId,
     this.justPaid = false,
+    this.orderFullyPaid = true,
   });
 
   @override
@@ -38,13 +41,22 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     super.dispose();
   }
 
-  Future<Map<String, dynamic>> _fetchReceipt(String orderId, {String? paymentId}) async {
-    final path = paymentId == null ? '/orders/$orderId/receipt' : '/orders/$orderId/receipt?payment_id=$paymentId';
+  Future<Map<String, dynamic>> _fetchReceipt(
+    String orderId, {
+    String? paymentId,
+  }) async {
+    final path = paymentId == null
+        ? '/orders/$orderId/receipt'
+        : '/orders/$orderId/receipt?payment_id=$paymentId';
     final response = await ApiClient.get(path);
     return ApiClient.decode(response);
   }
 
-  Future<void> _sendReceiptEmail(String orderId, String email, {String? paymentId}) async {
+  Future<void> _sendReceiptEmail(
+    String orderId,
+    String email, {
+    String? paymentId,
+  }) async {
     final path = paymentId == null
         ? '/orders/$orderId/receipt/email'
         : '/orders/$orderId/receipt/email?payment_id=$paymentId';
@@ -63,10 +75,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     if (_requireReceipt == true) {
       setState(() => _sending = true);
       try {
-        await _sendReceiptEmail(widget.orderId, _emailController.text, paymentId: widget.paymentId);
+        await _sendReceiptEmail(
+          widget.orderId,
+          _emailController.text,
+          paymentId: widget.paymentId,
+        );
       } on OrderServiceException catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(e.message)));
           setState(() => _sending = false);
         }
         return;
@@ -77,27 +95,37 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     if (!mounted) return;
 
     final String message = widget.justPaid
-        ? (_requireReceipt == true ? 'Payment Completed and Receipt Sent' : 'Payment Completed')
+        ? (_requireReceipt == true
+              ? 'Payment Completed and Receipt Sent'
+              : 'Payment Completed')
         : (_requireReceipt == true ? 'Receipt Sent' : 'Done');
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), backgroundColor: AppColors.primary),
     );
 
-    if (widget.justPaid) {
+    if (widget.justPaid && !widget.orderFullyPaid) {
+      _returnToOrder();
+    } else if (widget.justPaid) {
       Navigator.of(context).popUntil((route) => route.isFirst);
     } else {
       Navigator.of(context).pop();
     }
   }
 
+  void _returnToOrder() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => OrderDetailScreen(orderId: widget.orderId),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final receipt = Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Receipt'),
-      ),
+      appBar: AppBar(title: const Text('Receipt')),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _receiptFuture,
         builder: (context, snapshot) {
@@ -111,11 +139,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Failed to load receipt: ${snapshot.error}', textAlign: TextAlign.center),
+                    Text(
+                      'Failed to load receipt: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => setState(() {
-                        _receiptFuture = _fetchReceipt(widget.orderId, paymentId: widget.paymentId);
+                        _receiptFuture = _fetchReceipt(
+                          widget.orderId,
+                          paymentId: widget.paymentId,
+                        );
                       }),
                       child: const Text('Retry'),
                     ),
@@ -129,7 +163,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           final order = data['order'] as Map<String, dynamic>;
           final items = (data['items'] as List).cast<Map<String, dynamic>>();
           final payment = data['payment'] as Map<String, dynamic>?;
-          final total = double.parse(order['TotalAmount'].toString());
+          final itemizedPayment = data['itemizedPayment'] == true;
+          final total = double.parse(
+            (itemizedPayment && payment != null
+                    ? payment['AmountPaid']
+                    : order['TotalAmount'])
+                .toString(),
+          );
 
           return ListView(
             padding: const EdgeInsets.all(24),
@@ -177,12 +217,24 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('${item['Quantity']}x', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Text(
+                              '${item['Quantity']}x',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Text(item['ItemName'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w500)),
+                              child: Text(
+                                item['ItemName'] as String? ?? '',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ),
-                            Text('RM ${double.parse(item['Subtotal'].toString()).toStringAsFixed(2)}'),
+                            Text(
+                              'RM ${double.parse(item['Subtotal'].toString()).toStringAsFixed(2)}',
+                            ),
                           ],
                         ),
                       );
@@ -196,10 +248,19 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text(
+                          itemizedPayment ? 'Paid this payment' : 'Order total',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         Text(
                           'RM ${total.toStringAsFixed(2)}',
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -210,7 +271,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Paid by ${payment['PaymentMethod']}', style: const TextStyle(color: Colors.grey)),
+                          Text(
+                            'Paid by ${payment['PaymentMethod']}',
+                            style: const TextStyle(color: Colors.grey),
+                          ),
                           if (payment['PaymentMethod'] == 'Cash')
                             Text(
                               'RM ${double.parse(payment['AmountPaid'].toString()).toStringAsFixed(2)}',
@@ -223,7 +287,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Change', style: TextStyle(color: Colors.grey)),
+                            const Text(
+                              'Change',
+                              style: TextStyle(color: Colors.grey),
+                            ),
                             Text(
                               'RM ${double.parse(payment['ChangeGiven'].toString()).toStringAsFixed(2)}',
                               style: const TextStyle(color: Colors.grey),
@@ -258,10 +325,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         Expanded(
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: _requireReceipt == false ? AppColors.surfaceTint : Colors.white,
-                              side: BorderSide(color: _requireReceipt == false ? AppColors.primary : Colors.grey),
+                              backgroundColor: _requireReceipt == false
+                                  ? AppColors.surfaceTint
+                                  : Colors.white,
+                              side: BorderSide(
+                                color: _requireReceipt == false
+                                    ? AppColors.primary
+                                    : Colors.grey,
+                              ),
                             ),
-                            onPressed: () => setState(() => _requireReceipt = false),
+                            onPressed: () =>
+                                setState(() => _requireReceipt = false),
                             child: const Text('No'),
                           ),
                         ),
@@ -269,10 +343,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         Expanded(
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: _requireReceipt == true ? AppColors.surfaceTint : Colors.white,
-                              side: BorderSide(color: _requireReceipt == true ? AppColors.primary : Colors.grey),
+                              backgroundColor: _requireReceipt == true
+                                  ? AppColors.surfaceTint
+                                  : Colors.white,
+                              side: BorderSide(
+                                color: _requireReceipt == true
+                                    ? AppColors.primary
+                                    : Colors.grey,
+                              ),
                             ),
-                            onPressed: () => setState(() => _requireReceipt = true),
+                            onPressed: () =>
+                                setState(() => _requireReceipt = true),
                             child: const Text('Yes'),
                           ),
                         ),
@@ -331,17 +412,31 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       ? const SizedBox(
                           width: 24,
                           height: 24,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
                         )
                       : Text(
                           widget.justPaid
-                              ? (_requireReceipt == true ? 'SEND & COMPLETED' : 'COMPLETED')
-                              : (_requireReceipt == true ? 'SEND EMAIL' : 'DONE'),
+                              ? (_requireReceipt == true
+                                    ? 'SEND & COMPLETED'
+                                    : 'COMPLETED')
+                              : (_requireReceipt == true
+                                    ? 'SEND EMAIL'
+                                    : 'DONE'),
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                 ),
               ),
             ),
+    );
+    return PopScope(
+      canPop: !widget.justPaid || widget.orderFullyPaid,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _returnToOrder();
+      },
+      child: receipt,
     );
   }
 }

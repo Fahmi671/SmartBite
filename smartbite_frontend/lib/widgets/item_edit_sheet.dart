@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
 /// Computes unit price from base price plus selected modifiers.
-double calculateUnitPrice(double basePrice, List<Map<String, dynamic>> availableModifiers, Set<String> selectedModifierIds) {
+double calculateUnitPrice(
+  double basePrice,
+  List<Map<String, dynamic>> availableModifiers,
+  Set<String> selectedModifierIds,
+) {
   double price = basePrice;
   for (final m in availableModifiers) {
     if (selectedModifierIds.contains(m['Modifier_ID'])) {
@@ -25,10 +29,13 @@ Future<void> showItemEditSheet(
   bool showRemoveButton = false,
   VoidCallback? onRemove,
   required String saveButtonLabel,
-  required void Function(int quantity, List<String> modifierIds, String remark) onSave,
+  required void Function(int quantity, List<String> modifierIds, String remark)
+  onSave,
 }) {
   int quantity = initialQuantity;
-  final selected = Set<String>.from(initialSelectedModifierIds ?? const <String>{});
+  final selected = Set<String>.from(
+    initialSelectedModifierIds ?? const <String>{},
+  );
   final remarkController = TextEditingController(text: initialRemark);
 
   return showModalBottomSheet(
@@ -38,7 +45,9 @@ Future<void> showItemEditSheet(
     builder: (context) {
       return StatefulBuilder(
         builder: (BuildContext context, StateSetter setModalState) {
-          final itemTotal = calculateUnitPrice(basePrice, availableModifiers, selected) * quantity;
+          final itemTotal =
+              calculateUnitPrice(basePrice, availableModifiers, selected) *
+              quantity;
 
           return Container(
             height: MediaQuery.of(context).size.height * 0.85,
@@ -71,7 +80,10 @@ Future<void> showItemEditSheet(
                           children: [
                             Text(
                               title,
-                              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
@@ -102,7 +114,13 @@ Future<void> showItemEditSheet(
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Quantity', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Quantity',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           Container(
                             decoration: BoxDecoration(
                               color: AppColors.background,
@@ -120,11 +138,15 @@ Future<void> showItemEditSheet(
                                 ),
                                 Text(
                                   quantity.toString(),
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.add),
-                                  onPressed: () => setModalState(() => quantity++),
+                                  onPressed: () =>
+                                      setModalState(() => quantity++),
                                 ),
                               ],
                             ),
@@ -136,10 +158,18 @@ Future<void> showItemEditSheet(
 
                       // Modifiers
                       if (availableModifiers.isNotEmpty) ...[
-                        const Text('Modifiers', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const Text(
+                          'Modifiers',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         ...availableModifiers.map((m) {
-                          final priceChange = double.parse(m['PriceChange'].toString());
+                          final priceChange = double.parse(
+                            m['PriceChange'].toString(),
+                          );
                           final priceLabel = priceChange == 0
                               ? 'Free'
                               : '${priceChange > 0 ? '+' : ''}RM ${priceChange.toStringAsFixed(2)}';
@@ -161,7 +191,13 @@ Future<void> showItemEditSheet(
 
                       // Remarks
                       if (showRemarks) ...[
-                        const Text('Special Remarks', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        const Text(
+                          'Special Remarks',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         TextField(
                           controller: remarkController,
@@ -188,7 +224,10 @@ Future<void> showItemEditSheet(
                               onRemove?.call();
                             },
                             icon: const Icon(Icons.delete, color: Colors.red),
-                            label: const Text('REMOVE ITEM', style: TextStyle(color: Colors.red)),
+                            label: const Text(
+                              'REMOVE ITEM',
+                              style: TextStyle(color: Colors.red),
+                            ),
                           ),
                         ),
                       ],
@@ -216,7 +255,11 @@ Future<void> showItemEditSheet(
                     ),
                     onPressed: () {
                       Navigator.pop(context);
-                      onSave(quantity, selected.toList(), remarkController.text);
+                      onSave(
+                        quantity,
+                        selected.toList(),
+                        remarkController.text,
+                      );
                     },
                     child: Text(
                       '$saveButtonLabel - RM ${itemTotal.toStringAsFixed(2)}',

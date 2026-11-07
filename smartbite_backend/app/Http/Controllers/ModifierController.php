@@ -3,14 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Modifier;
+use App\Support\Ids;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ModifierController extends Controller
 {
     public function index()
     {
-        $modifiers = Modifier::orderBy('ModifierName')->get();
+        $modifiers = Modifier::orderBy('Modifier_ID')->get();
 
         return view('Menu.ListModifier', compact('modifiers'));
     }
@@ -28,7 +28,7 @@ class ModifierController extends Controller
         ]);
 
         Modifier::create([
-            'Modifier_ID' => $this->nextModifierId(),
+            'Modifier_ID' => Ids::make('modifier_id_seq', 'MOD', 3),
             'ModifierName' => $validated['modifier_name'],
             'PriceChange' => $validated['price_change'],
         ]);
@@ -75,22 +75,4 @@ class ModifierController extends Controller
         return redirect('/menu/listmodifiers')->with('success', 'Successfully Deleted');
     }
 
-    private function nextModifierId(): string
-    {
-        $number = DB::table('Modifier')
-            ->whereRaw('"Modifier_ID" ~ ?', ['^MOD[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Modifier_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'MOD' . str_pad(
-            (string) $nextNumber,
-            3,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
 }

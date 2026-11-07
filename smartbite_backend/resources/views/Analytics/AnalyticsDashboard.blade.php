@@ -295,13 +295,13 @@
             <a href="/prediction/demandprediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
             <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
-        <button class="logout-btn" onclick="window.location.href='/'">Log Out</button>
+        @include('Auth.LogoutButton')
     </header>
 
     <div class="page">
         <div class="page-head">
             <h1>Sales &amp; Waste Analytics</h1>
-            <p>Revenue, top-selling items, waste logs and full order history.</p>
+            <p>Review sales, top-selling items, kitchen waste and order history.</p>
         </div>
 
         <!-- Filters -->
@@ -314,7 +314,7 @@
             </select>
 
             <select class="filter-select" id="waiterSelector">
-                <option value="">All Waiter</option>
+                <option value="">All Waiters</option>
                 @foreach ($waiters as $waiter)
                     <option value="{{ $waiter->User_ID }}" @selected($waiterId === $waiter->User_ID)>{{ $waiter->user->User_FullName ?? $waiter->User_ID }}</option>
                 @endforeach
@@ -326,16 +326,27 @@
                 <option value="payment">Sales by Payment Type</option>
             </select>
 
-            <div id="dateRangeSelector" style="display:none; align-items:center; gap:8px;">
+            <div id="dateRangeSelector" style="display:none; flex-wrap:wrap; align-items:center; gap:8px;">
+                <select id="salesShortcut" class="filter-select" aria-label="Sales date shortcut">
+                    <option value="">Custom dates</option>
+                    <option data-start="{{ today()->toDateString() }}" data-end="{{ today()->toDateString() }}">Today</option>
+                    <option data-start="{{ today()->startOfWeek(1)->toDateString() }}" data-end="{{ today()->endOfWeek(0)->toDateString() }}">This week</option>
+                    <option data-start="{{ today()->startOfMonth()->toDateString() }}" data-end="{{ today()->endOfMonth()->toDateString() }}">This month</option>
+                </select>
                 <input type="date" class="filter-select" id="rangeStart" style="min-width:auto; padding:9px;">
                 <span style="color:var(--muted); font-size:.9rem;">to</span>
                 <input type="date" class="filter-select" id="rangeEnd" style="min-width:auto; padding:9px;">
                 <button class="btn-choose" onclick="applyDateRange()">Choose</button>
             </div>
 
-            <div id="singleDateSelector" style="display:none; align-items:center; gap:8px;">
-                <input type="date" class="filter-select" id="singleDate" value="{{ $wasteDate }}">
-                <button class="btn-choose" onclick="applySingleDate()">Choose</button>
+            <div id="wasteFilters" style="display:none; flex-wrap:wrap; align-items:center; gap:8px;">
+                <select class="filter-select" id="wastePeriod" aria-label="Waste report period">
+                    @foreach (['daily' => 'Daily', 'weekly' => 'Weekly', 'monthly' => 'Monthly'] as $value => $label)
+                        <option value="{{ $value }}" @selected($wastePeriod === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <input type="date" class="filter-select" id="wasteDate" aria-label="Date within the waste reporting period" value="{{ $wasteDate }}">
+                <button class="btn-choose" onclick="applyWasteFilters()">Choose</button>
             </div>
         </div>
 
@@ -430,20 +441,38 @@
         <!-- CATEGORY: Waste Analysis -->
         <div id="category-waste" class="category-section" style="display:none;">
             <div class="card">
-                <h3 class="card-title">Daily Waste Log — {{ $wasteDate }}</h3>
+                <h3 class="card-title">{{ ucfirst($wastePeriod) }} Waste Log · {{ $wasteStart->format('j M Y') }}@if ($wastePeriod !== 'daily') – {{ $wasteEnd->format('j M Y') }}@endif</h3>
+                @if ($wastePeriod !== 'daily' && $wasteGroups->isNotEmpty())
+                    <h4>Total waste by ingredient</h4>
+                    <table class="data-table" style="margin-bottom:24px;">
+                        <thead><tr><th>Ingredient</th><th>Total wasted</th><th>Entries</th></tr></thead>
+                        <tbody>
+                            @foreach ($wasteGroups as $ingredientId => $entries)
+                                @php($ingredient = $entries->first()->ingredient)
+                                <tr>
+                                    <td>{{ $ingredient?->IngredientName ?? $ingredientId }}</td>
+                                    <td>{{ number_format($entries->sum('QuantityWaste'), 2) }} {{ $ingredient?->UnitOfMeasure }}</td>
+                                    <td>{{ $entries->count() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <h4 style="margin-bottom:12px;">Kitchen waste entries</h4>
+                @endif
                 <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden;">
                     @if ($wasteLogs->isEmpty())
-                        <p class="empty-note">No data available</p>
+                        <p class="empty-note">No kitchen waste was logged for this period.</p>
                     @else
                         <table class="data-table" style="margin-top:0;">
                             <thead style="background:#f1f5ec;">
-                                <tr><th>Ingredient</th><th>Amount Wasted</th><th>Reason</th></tr>
+                                <tr>@if ($wastePeriod !== 'daily')<th>Date</th>@endif<th>Ingredient</th><th>Amount Wasted</th><th>Reason</th></tr>
                             </thead>
                             <tbody>
                                 @foreach ($wasteLogs as $log)
                                     <tr onmouseover="this.style.backgroundColor='#f6f9f1'" onmouseout="this.style.backgroundColor='transparent'">
+                                        @if ($wastePeriod !== 'daily')<td>{{ $log->LogDate->format('j M Y') }}</td>@endif
                                         <td>{{ $log->ingredient->IngredientName ?? 'Unknown' }}</td>
-                                        <td>{{ number_format($log->QuantityWaste, 1) }} {{ $log->ingredient->UnitOfMeasure ?? '' }}</td>
+                                        <td>{{ number_format($log->QuantityWaste, 2) }} {{ $log->ingredient->UnitOfMeasure ?? '' }}</td>
                                         <td>{{ $log->Reason }}</td>
                                     </tr>
                                 @endforeach
@@ -497,7 +526,7 @@
                                             @if (count($order['payments']) === 0)
                                                 <span style="color:var(--muted); font-size:.85rem;">No payment</span>
                                             @else
-                                                <a href="#" onclick="showReceiptEntry('{{ $order['Order_ID'] }}', '{{ $order['waiterName'] }}', '{{ $order['status'] }}', {{ json_encode($order['payments']) }}); return false;" style="color:var(--green-700); font-weight:600; text-decoration:none;">
+                                                <a href="#" onclick="showReceiptEntry(@js($order['Order_ID']), @js($order['waiterName']), @js($order['status']), @js($order['payments'])); return false;" style="color:var(--green-700); font-weight:600; text-decoration:none;">
                                                     {{ count($order['payments']) > 1 ? 'View Payments ('.count($order['payments']).')' : 'Receipt' }}
                                                 </a>
                                             @endif
@@ -532,9 +561,10 @@
                 <div style="font-size:0.875rem; color:#4b5563; margin-bottom:24px; padding-bottom:16px; border-bottom:1px dashed #d1d5db;">
                     Payment Method: <strong id="receiptMethod" style="color:#1f2937;">Cash</strong>
                 </div>
+                <h3 style="font-size:.875rem;">Items on the order</h3>
                 <div style="margin-bottom:24px;" id="receiptItems"></div>
                 <div style="border-top:1px solid #d1d5db; padding-top:16px; display:flex; flex-direction:column; gap:8px; font-size:0.875rem; color:#4b5563;">
-                    <div style="display:flex; justify-content:space-between; font-size:1.125rem; font-weight:700; color:#1f2937;"><span>Total</span><span id="receiptTotal">RM0.00</span></div>
+                    <div style="display:flex; justify-content:space-between; font-size:1.125rem; font-weight:700; color:#1f2937;"><span>Amount paid</span><span id="receiptTotal">RM0.00</span></div>
                 </div>
                 <div style="margin-top:32px; text-align:center; font-size:0.75rem; color:#9ca3af; text-transform:uppercase; letter-spacing:0.05em;">
                     Thank you for dining with SmartBite
@@ -563,8 +593,7 @@
         function showReceiptEntry(orderId, waiter, status, payments) {
             if (payments.length === 1) {
                 const p = payments[0];
-                const total = p.items.reduce((sum, item) => sum + item.qty * item.price, 0);
-                showReceipt(orderId, p.dateTime, waiter, status, p.items, total, p.method);
+                showReceipt(orderId, p.dateTime, waiter, status, p.items, p.amount, p.method);
             } else {
                 showPaymentHistory(orderId, waiter, status, payments);
             }
@@ -581,7 +610,7 @@
 
             let rowsHtml = '';
             payments.forEach((p, index) => {
-                const amount = p.items.reduce((sum, item) => sum + item.qty * item.price, 0);
+                const amount = p.amount;
                 rowsHtml += `
                     <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 0; border-bottom:1px solid #e5e7eb;">
                         <div>
@@ -601,10 +630,9 @@
 
         function viewPaymentReceipt(index) {
             const p = currentHistoryPayments[index];
-            const total = p.items.reduce((sum, item) => sum + item.qty * item.price, 0);
             document.getElementById('paymentHistoryModal').style.display = 'none';
             openedFromHistory = true;
-            showReceipt(currentHistoryMeta.orderId, p.dateTime, currentHistoryMeta.waiter, currentHistoryMeta.status, p.items, total, p.method);
+            showReceipt(currentHistoryMeta.orderId, p.dateTime, currentHistoryMeta.waiter, currentHistoryMeta.status, p.items, p.amount, p.method);
         }
 
         function closePaymentHistory() {
@@ -627,12 +655,13 @@
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                         <div style="display:flex; gap:8px; font-size:0.875rem; color:#1f2937;">
                             <span style="font-weight:500;">${item.qty}x</span>
-                            <span>${item.name}</span>
+                            <span class="receipt-item-name"></span>
                         </div>
                         <span style="font-size:0.875rem; color:#4b5563;">RM${itemTotal.toFixed(2)}</span>
                     </div>`;
             });
             document.getElementById('receiptItems').innerHTML = itemsHtml;
+            document.querySelectorAll('#receiptItems .receipt-item-name').forEach((label, i) => label.textContent = items[i].name);
             document.getElementById('receiptTotal').textContent = 'RM' + total.toFixed(2);
         }
 
@@ -666,10 +695,11 @@
             window.location.href = '{{ url('/analytics') }}?' + params.toString();
         }
 
-        function applySingleDate() {
+        function applyWasteFilters() {
             const params = new URLSearchParams(window.location.search);
             params.set('category', 'waste');
-            params.set('waste_date', document.getElementById('singleDate').value);
+            params.set('waste_date', document.getElementById('wasteDate').value);
+            params.set('waste_period', document.getElementById('wastePeriod').value);
             window.location.href = '{{ url('/analytics') }}?' + params.toString();
         }
 
@@ -678,15 +708,26 @@
             const subViewSelector = document.getElementById('viewSelector');
             const waiterSelector = document.getElementById('waiterSelector');
             const dateRangeSelector = document.getElementById('dateRangeSelector');
-            const singleDateSelector = document.getElementById('singleDateSelector');
+            const wasteFilters = document.getElementById('wasteFilters');
             const rangeStart = document.getElementById('rangeStart');
             const rangeEnd = document.getElementById('rangeEnd');
+            const shortcut = document.getElementById('salesShortcut');
+            shortcut.addEventListener('change', () => {
+                const period = shortcut.selectedOptions[0].dataset;
+                if (period.start) {
+                    rangeStart.value = period.start;
+                    rangeEnd.value = period.end;
+                    applyDateRange();
+                }
+            });
+            [rangeStart, rangeEnd].forEach(input => input.addEventListener('input', () => shortcut.selectedIndex = 0));
 
             const params = new URLSearchParams(window.location.search);
             const initialCategory = params.get('category') || 'sales';
-            const initialView = params.get('view') || 'summary';
             categorySelector.value = initialCategory;
-            subViewSelector.value = initialView;
+            subViewSelector.value = params.get('view') || 'summary';
+            if (!subViewSelector.value) subViewSelector.selectedIndex = 0;
+            const initialView = subViewSelector.value;
 
             const categories = {
                 'sales': document.getElementById('category-sales'),
@@ -706,16 +747,17 @@
                 if (categories[selectedCat]) categories[selectedCat].style.display = 'block';
 
                 dateRangeSelector.style.display = 'none';
-                singleDateSelector.style.display = 'none';
+                wasteFilters.style.display = 'none';
                 subViewSelector.style.display = 'none';
                 waiterSelector.style.display = 'none';
+                shortcut.hidden = selectedCat !== 'sales';
 
                 if (selectedCat === 'sales') {
                     subViewSelector.style.display = 'inline-block';
                     waiterSelector.style.display = 'inline-block';
                     dateRangeSelector.style.display = 'flex';
                 } else if (selectedCat === 'waste') {
-                    singleDateSelector.style.display = 'flex';
+                    wasteFilters.style.display = 'flex';
                 } else if (selectedCat === 'trend') {
                     dateRangeSelector.style.display = 'flex';
                 } else if (selectedCat === 'history') {
@@ -726,6 +768,8 @@
                 if (rangeDefaults[selectedCat]) {
                     rangeStart.value = rangeDefaults[selectedCat][0];
                     rangeEnd.value = rangeDefaults[selectedCat][1];
+                    shortcut.selectedIndex = Math.max(0, Array.from(shortcut.options).findIndex(option =>
+                        option.dataset.start === rangeStart.value && option.dataset.end === rangeEnd.value));
                 }
             }
 

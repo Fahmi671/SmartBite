@@ -77,15 +77,17 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
 
       final paymentId = (response['Payment'] as Map<String, dynamic>)['Payment_ID'] as String;
 
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (context) => ReceiptScreen(
             orderId: widget.order['id'] as String,
             paymentId: paymentId,
             justPaid: true,
+            orderFullyPaid: response['OrderStatus'] == 'Paid',
           ),
         ),
+        (route) => route.isFirst,
       );
     } on OrderServiceException catch (e) {
       if (mounted) {

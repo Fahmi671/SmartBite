@@ -19,6 +19,7 @@ class ReceiptMail extends Mailable
         public Order $order,
         public Collection $items,
         public ?Payment $payment,
+        public bool $itemizedPayment,
     ) {}
 
     public function envelope(): Envelope
@@ -36,6 +37,7 @@ class ReceiptMail extends Mailable
                 'order' => $this->order,
                 'items' => $this->items,
                 'payment' => $this->payment,
+                'itemizedPayment' => $this->itemizedPayment,
             ],
         );
     }

@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
 use App\Models\WasteLog;
+use App\Support\Ids;
+use App\Support\IngredientStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StockController extends Controller
 {
@@ -50,13 +53,36 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'entries' => 'required|array|min:1',
-            'entries.*.ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
+            'entries.*.ingredient_id' => 'required|string|distinct',
             'entries.*.quantity' => 'required|numeric|min:0',
         ]);
 
-        foreach ($validated['entries'] as $entry) {
-            $this->upsertLog($entry['ingredient_id'], 'Opening', $entry['quantity']);
-        }
+        $entries = $validated['entries'];
+        $ids = array_column($entries, 'ingredient_id');
+        $this->assertIngredientsExist($ids);
+
+        $today = now()->toDateString();
+        $now = now();
+
+        // Replace today's Opening rows in one delete + one bulk insert. The old
+        // per-entry SELECT-then-write loop cost a full round trip per ingredient.
+        IngredientStock::recordChange($ids, $today, function () use ($ids, $entries, $today, $now) {
+            StockHistoryLog::whereIn('Ingredient_ID', $ids)
+                ->where('LogType', 'Opening')
+                ->where('LogDate', $today)
+                ->delete();
+
+            $logIds = Ids::makeMany('stock_log_id_seq', 'SLG', 5, count($entries));
+
+            DB::table('StockHistoryLog')->insert(array_map(fn ($entry, $logId) => [
+                'StockLog_ID' => $logId,
+                'Ingredient_ID' => $entry['ingredient_id'],
+                'LogDate' => $today,
+                'LogTime' => $now->toTimeString(),
+                'LogType' => 'Opening',
+                'Quantity' => $entry['quantity'],
+            ], $entries, $logIds));
+        });
 
         return response()->json(['message' => 'Opening stock saved.']);
     }
@@ -79,87 +105,123 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'entries' => 'required|array|min:1',
-            'entries.*.ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
+            'entries.*.ingredient_id' => 'required|string|distinct',
             'entries.*.quantity' => 'required|numeric',
         ]);
 
+        $entries = $validated['entries'];
+        $ids = array_values(array_unique(array_column($entries, 'ingredient_id')));
+        $this->assertIngredientsExist($ids);
+
         $today = now()->toDateString();
-        $consumption = [];
 
-        foreach ($validated['entries'] as $entry) {
-            $ingredientId = $entry['ingredient_id'];
-            $closing = (float) $entry['quantity'];
+        return IngredientStock::recordChange($ids, $today, function () use ($entries, $ids, $today) {
+            // One query for every Opening/Restock row and one for every Waste row,
+            // instead of three queries per ingredient inside the loop.
+            $opening = [];
+            $restock = [];
+            $logs = StockHistoryLog::whereIn('Ingredient_ID', $ids)
+                ->where('LogDate', $today)
+                ->get(['Ingredient_ID', 'LogType', 'Quantity']);
 
-            $opening = (float) (StockHistoryLog::where('Ingredient_ID', $ingredientId)
-                ->where('LogType', 'Opening')->where('LogDate', $today)->value('Quantity') ?? 0);
-            $restock = (float) StockHistoryLog::where('Ingredient_ID', $ingredientId)
-                ->where('LogType', 'Restock')->where('LogDate', $today)->sum('Quantity');
-            $waste = (float) WasteLog::where('Ingredient_ID', $ingredientId)->where('LogDate', $today)->sum('QuantityWaste');
-
-            $maxAllowed = $opening + $restock;
-            if ($closing < 0 || $closing > $maxAllowed) {
-                return response()->json([
-                    'message' => "Invalid Closing Quantity for {$ingredientId}: must be between 0 and {$maxAllowed}.",
-                ], 422);
+            foreach ($logs as $log) {
+                if ($log->LogType === 'Opening') {
+                    $opening[$log->Ingredient_ID] = (float) $log->Quantity;
+                } elseif ($log->LogType === 'Restock') {
+                    $restock[$log->Ingredient_ID] = ($restock[$log->Ingredient_ID] ?? 0) + (float) $log->Quantity;
+                }
             }
 
-            $this->upsertLog($ingredientId, 'Closing', $closing);
+            $waste = WasteLog::whereIn('Ingredient_ID', $ids)
+                ->where('LogDate', $today)
+                ->get()
+                ->groupBy('Ingredient_ID')
+                ->map(fn ($rows) => (float) $rows->sum('QuantityWaste'));
 
-            // Clamp at 0 in case logged waste exceeds what's left.
-            $consumption[$ingredientId] = max($opening + $restock - $closing - $waste, 0);
-        }
+            $consumption = [];
+            $rows = [];
+            $now = now();
 
-        return response()->json(['message' => 'Closing stock saved.', 'consumption' => $consumption]);
-    }
+            // Validate everything before writing anything, so a bad entry can't
+            // leave today's Closing rows half-saved.
+            foreach ($entries as $entry) {
+                $ingredientId = $entry['ingredient_id'];
+                $closing = (float) $entry['quantity'];
+                if (! array_key_exists($ingredientId, $opening)) {
+                    throw ValidationException::withMessages([
+                        'entries' => "Save opening stock for {$ingredientId} before closing stock.",
+                    ]);
+                }
+                $openingQty = $opening[$ingredientId];
+                $restockQty = $restock[$ingredientId] ?? 0.0;
+                $wasteQty = (float) ($waste[$ingredientId] ?? 0.0);
 
-    private function upsertLog(string $ingredientId, string $logType, float $quantity): void
-    {
-        $today = now();
-        $existing = StockHistoryLog::where('Ingredient_ID', $ingredientId)
-            ->where('LogType', $logType)
-            ->where('LogDate', $today->toDateString())
-            ->first();
+                $maxAllowed = round($openingQty + $restockQty - $wasteQty, 2);
+                if ($maxAllowed < 0) {
+                    throw ValidationException::withMessages([
+                        'entries' => "Logged waste exceeds opening plus restocks for {$ingredientId}. Check the stock entries before closing.",
+                    ]);
+                }
+                if ($closing < 0 || $closing > $maxAllowed) {
+                    return response()->json([
+                        'message' => "Invalid Closing Quantity for {$ingredientId}: opening plus restocks minus waste allows a closing count between 0 and {$maxAllowed}.",
+                    ], 422);
+                }
 
-        if ($existing) {
-            $existing->update(['Quantity' => $quantity]);
+                $consumption[$ingredientId] = round($openingQty + $restockQty - $closing - $wasteQty, 2);
+                $rows[] = [
+                    'StockLog_ID' => null,
+                    'Ingredient_ID' => $ingredientId,
+                    'LogDate' => $today,
+                    'LogTime' => $now->toTimeString(),
+                    'LogType' => 'Closing',
+                    'Quantity' => $closing,
+                ];
+            }
 
-            return;
-        }
+            StockHistoryLog::whereIn('Ingredient_ID', $ids)
+                ->where('LogType', 'Closing')
+                ->where('LogDate', $today)
+                ->delete();
 
-        $this->createLog($ingredientId, $logType, $quantity);
+            $logIds = Ids::makeMany('stock_log_id_seq', 'SLG', 5, count($rows));
+            foreach ($rows as $index => $row) {
+                $rows[$index]['StockLog_ID'] = $logIds[$index];
+            }
+
+            DB::table('StockHistoryLog')->insert($rows);
+
+            return response()->json(['message' => 'Closing stock saved.', 'consumption' => $consumption]);
+        });
     }
 
     private function createLog(string $ingredientId, string $logType, float $quantity): void
     {
         $today = now();
 
-        StockHistoryLog::create([
-            'StockLog_ID' => $this->nextStockLogId(),
-            'Ingredient_ID' => $ingredientId,
-            'LogDate' => $today->toDateString(),
-            'LogTime' => $today->toTimeString(),
-            'LogType' => $logType,
-            'Quantity' => $quantity,
-        ]);
+        IngredientStock::recordChange([$ingredientId], $today->toDateString(), function () use ($ingredientId, $logType, $quantity, $today) {
+            StockHistoryLog::create([
+                'StockLog_ID' => Ids::make('stock_log_id_seq', 'SLG', 5),
+                'Ingredient_ID' => $ingredientId,
+                'LogDate' => $today->toDateString(),
+                'LogTime' => $today->toTimeString(),
+                'LogType' => $logType,
+                'Quantity' => $quantity,
+            ]);
+        });
     }
 
-    // Generates the next stock log ID.
-    private function nextStockLogId(): string
+    // One query for the whole batch instead of Laravel's per-row `exists` rule.
+    private function assertIngredientsExist(array $ids): void
     {
-        $number = DB::table('StockHistoryLog')
-            ->whereRaw('"StockLog_ID" ~ ?', ['^SLG[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("StockLog_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
+        $unique = array_values(array_unique($ids));
+        $found = Ingredient::whereIn('Ingredient_ID', $unique)->pluck('Ingredient_ID')->all();
+        $missing = array_values(array_diff($unique, $found));
 
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'SLG' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
+        if ($missing) {
+            throw ValidationException::withMessages([
+                'entries' => 'Unknown ingredient(s): '.implode(', ', $missing).'.',
+            ]);
+        }
     }
 }

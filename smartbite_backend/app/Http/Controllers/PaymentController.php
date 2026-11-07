@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\PaymentItem;
+use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,14 @@ class PaymentController extends Controller
     {
         $order = Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
         $items = OrderItem::with('menuItem')->where('Order_ID', $orderId)->get();
-        $totalPaid = (float) Payment::where('Order_ID', $orderId)->sum('AmountPaid');
+        $payments = Payment::where('Order_ID', $orderId)->get();
+        $totalPaid = (float) $payments->sum('AmountPaid');
+        $allocatedPayments = PaymentItem::whereIn('Payment_ID', $payments->pluck('Payment_ID'))
+            ->distinct()->pluck('Payment_ID');
+        $hasUnallocatedPayments = $payments->pluck('Payment_ID')->diff($allocatedPayments)->isNotEmpty();
+        $paidQuantities = PaymentItem::whereIn('Payment_ID', $payments->pluck('Payment_ID'))
+            ->selectRaw('"OrderItem_ID", SUM("QuantityPaid") as paid_quantity')
+            ->groupBy('OrderItem_ID')->pluck('paid_quantity', 'OrderItem_ID');
 
         return response()->json([
             'Order_ID' => $order->Order_ID,
@@ -24,12 +33,15 @@ class PaymentController extends Controller
             'TotalAmount' => $order->TotalAmount,
             'AlreadyPaid' => $totalPaid,
             'RemainingBalance' => max(round((float) $order->TotalAmount - $totalPaid, 2), 0),
+            'HasUnallocatedPayments' => $hasUnallocatedPayments,
             'Items' => $items->map(fn ($i) => [
                 'OrderItem_ID' => $i->OrderItem_ID,
                 'MenuItem_ID' => $i->MenuItem_ID,
                 'ItemName' => $i->menuItem->ItemName ?? null,
                 'Quantity' => $i->Quantity,
                 'Subtotal' => $i->Subtotal,
+                'PaidQuantity' => (int) ($paidQuantities[$i->OrderItem_ID] ?? 0),
+                'RemainingQuantity' => max((int) $i->Quantity - (int) ($paidQuantities[$i->OrderItem_ID] ?? 0), 0),
             ]),
         ]);
     }
@@ -38,9 +50,17 @@ class PaymentController extends Controller
     public function index(string $orderId)
     {
         Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
-        $payments = Payment::where('Order_ID', $orderId)->orderBy('PaymentDate')->orderBy('PaymentTime')->get();
+        $payments = Payment::with('itemAllocations.orderItem.menuItem')
+            ->where('Order_ID', $orderId)->orderBy('PaymentDate')->orderBy('PaymentTime')->get();
 
-        return response()->json($payments);
+        return response()->json($payments->map(fn ($payment) => [
+            ...$payment->toArray(),
+            'Items' => $payment->itemAllocations->map(fn ($allocation) => [
+                'OrderItem_ID' => $allocation->OrderItem_ID,
+                'ItemName' => $allocation->orderItem->menuItem->ItemName ?? null,
+                'QuantityPaid' => (int) $allocation->QuantityPaid,
+            ]),
+        ]));
     }
 
     // Records a full or split payment against an Open order.
@@ -49,7 +69,7 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'payment_method' => 'required|in:Cash,QR Pay',
             'items' => 'nullable|array',
-            'items.*.order_item_id' => 'required_with:items|exists:OrderItem,OrderItem_ID',
+            'items.*.order_item_id' => 'required_with:items|exists:OrderItem,OrderItem_ID|distinct',
             'items.*.quantity' => 'required_with:items|integer|min:1',
             'cash_received' => 'required_if:payment_method,Cash|nullable|numeric|min:0',
         ]);
@@ -72,14 +92,30 @@ class PaymentController extends Controller
                 abort(409, 'This order has no outstanding balance.');
             }
 
-            if (! empty($validated['items'])) {
+            $selections = $validated['items'] ?? [];
+            $existingPaymentIds = Payment::where('Order_ID', $orderId)->pluck('Payment_ID');
+            $allocatedPaymentIds = PaymentItem::whereIn('Payment_ID', $existingPaymentIds)->distinct()->pluck('Payment_ID');
+            $hasUnallocatedPayments = $existingPaymentIds->diff($allocatedPaymentIds)->isNotEmpty();
+            if ($selections && $hasUnallocatedPayments) {
+                abort(409, 'An earlier payment on this order has no item breakdown. Pay the remaining balance in full to finish this order.');
+            }
+
+            $paidQuantities = PaymentItem::whereIn('Payment_ID', $existingPaymentIds)
+                ->selectRaw('"OrderItem_ID", SUM("QuantityPaid") as paid_quantity')
+                ->groupBy('OrderItem_ID')->pluck('paid_quantity', 'OrderItem_ID');
+            $outstanding = [];
+            foreach (OrderItem::where('Order_ID', $orderId)->get() as $item) {
+                $outstanding[$item->OrderItem_ID] = max((int) $item->Quantity - (int) ($paidQuantities[$item->OrderItem_ID] ?? 0), 0);
+            }
+
+            if ($selections) {
                 $amount = 0.0;
-                foreach ($validated['items'] as $selection) {
+                foreach ($selections as $selection) {
                     $orderItem = OrderItem::where('Order_ID', $orderId)
                         ->where('OrderItem_ID', $selection['order_item_id'])->firstOrFail();
 
-                    if ($selection['quantity'] > $orderItem->Quantity) {
-                        abort(422, "Selected quantity for {$selection['order_item_id']} exceeds the ordered quantity.");
+                    if ($selection['quantity'] > ($outstanding[$orderItem->OrderItem_ID] ?? 0)) {
+                        abort(422, "Selected quantity for {$selection['order_item_id']} exceeds the unpaid quantity.");
                     }
 
                     $unitPrice = $orderItem->Quantity > 0 ? ((float) $orderItem->Subtotal / $orderItem->Quantity) : 0;
@@ -88,6 +124,13 @@ class PaymentController extends Controller
                 $amount = round($amount, 2);
             } else {
                 $amount = $remaining;
+                if (! $hasUnallocatedPayments) {
+                    foreach ($outstanding as $itemId => $quantity) {
+                        if ($quantity > 0) {
+                            $selections[] = ['order_item_id' => $itemId, 'quantity' => $quantity];
+                        }
+                    }
+                }
             }
 
             if ($amount > $remaining + 0.01) {
@@ -108,7 +151,7 @@ class PaymentController extends Controller
 
             $now = now();
             $payment = Payment::create([
-                'Payment_ID' => $this->nextPaymentId(),
+                'Payment_ID' => Ids::make('payment_id_seq', 'PAY', 5),
                 'Order_ID' => $orderId,
                 'PaymentMethod' => $validated['payment_method'],
                 'AmountPaid' => $amount,
@@ -116,6 +159,14 @@ class PaymentController extends Controller
                 'PaymentDate' => $now->toDateString(),
                 'PaymentTime' => $now->toTimeString(),
             ]);
+
+            foreach ($selections as $selection) {
+                PaymentItem::create([
+                    'Payment_ID' => $payment->Payment_ID,
+                    'OrderItem_ID' => $selection['order_item_id'],
+                    'QuantityPaid' => $selection['quantity'],
+                ]);
+            }
 
             $newRemaining = round($remaining - $amount, 2);
             if ($newRemaining <= 0.01) {
@@ -130,22 +181,4 @@ class PaymentController extends Controller
         });
     }
 
-    private function nextPaymentId(): string
-    {
-        $number = DB::table('Payment')
-            ->whereRaw('"Payment_ID" ~ ?', ['^PAY[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Payment_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'PAY' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
 }

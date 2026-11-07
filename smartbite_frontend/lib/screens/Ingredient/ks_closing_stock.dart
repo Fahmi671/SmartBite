@@ -41,13 +41,22 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
 
     for (int i = 0; i < widget.ingredients.length; i++) {
       final ingredient = widget.ingredients[i];
-      final double opening = (ingredient['openingQty'] as num).toDouble();
+      final double? opening = (ingredient['openingQty'] as num?)?.toDouble();
+      if (opening == null) {
+        _errors[i] = 'Save opening stock first';
+        hasError = true;
+        parsedValues.add(0);
+        continue;
+      }
       final double restock = (ingredient['restockToday'] as num).toDouble();
+      final double waste = (ingredient['wasteToday'] as num).toDouble();
+      final maxClosing = double.parse((opening + restock - waste).toStringAsFixed(2));
       final value = double.tryParse(_controllers[i].text);
 
-      // Reject negative values or values above opening + restock.
-      if (value == null || value < 0 || value > opening + restock) {
-        _errors[i] = 'Must be between 0 and ${(opening + restock).toStringAsFixed(1)}';
+      if (value == null || !value.isFinite || value < 0 || value > maxClosing) {
+        _errors[i] = maxClosing < 0
+            ? 'Waste exceeds stock. Check opening and restocks.'
+            : 'Must be between 0 and ${maxClosing.toStringAsFixed(2)} after waste';
         hasError = true;
         parsedValues.add(0);
       } else {
@@ -142,7 +151,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         Text(
-                          'Opening ${ingredient['openingQty']} + Restock ${ingredient['restockToday']} ${ingredient['unit']}',
+                          'Opening ${ingredient['openingQty'] ?? 'not saved'} + Restock ${ingredient['restockToday']} − Waste ${ingredient['wasteToday']} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],

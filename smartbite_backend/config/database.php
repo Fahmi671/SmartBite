@@ -95,8 +95,18 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            'search_path' => env('DB_SEARCH_PATH', 'public'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Reuse the connection across requests handled by the same PHP
+            // process. The database is remote (Supabase), so a fresh
+            // TCP+TLS+auth handshake costs ~1s on every request without this.
+            'options' => [
+                \PDO::ATTR_PERSISTENT => (bool) env('DB_PERSISTENT', true),
+                // pdo_pgsql sends every prepare() to the server, so Laravel's
+                // normal prepare+execute path costs two round trips per query.
+                // Emulating prepares client-side keeps it to one.
+                \PDO::ATTR_EMULATE_PREPARES => (bool) env('DB_EMULATE_PREPARES', true),
+            ],
         ],
 
         'sqlsrv' => [

@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\MenuItem;
 use App\Models\PrintJob;
+use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 // Backs the kitchen-printer queue: Waiter actions queue jobs here, Kitchen Staff device polls and prints them.
 class PrintJobController extends Controller
@@ -22,6 +23,7 @@ class PrintJobController extends Controller
             'items' => 'required|array|min:1',
             // Validate items here so a bad one can't jam the print queue.
             'items.*.name' => 'required|string|max:100',
+            'items.*.category' => 'nullable|string|max:100',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.modifiers' => 'array',
             'items.*.modifiers.*' => 'string',
@@ -33,12 +35,12 @@ class PrintJobController extends Controller
         Order::where('Order_ID', $validated['order_id'])->where('Waiter_User_ID', Auth::id())->firstOrFail();
 
         $printJob = PrintJob::create([
-            'Print_ID' => $this->nextPrintJobId(),
+            'Print_ID' => Ids::make('print_job_id_seq', 'PRN', 5),
             'Order_ID' => $validated['order_id'],
             'JobType' => $validated['job_type'],
             'Title' => $validated['title'],
             'Subtitle' => $validated['subtitle'] ?? null,
-            'ItemsJson' => json_encode($validated['items']),
+            'ItemsJson' => json_encode($this->withMenuCategories($validated['items'])),
             'Printed' => false,
             'CreatedAt' => now(),
         ]);
@@ -62,34 +64,35 @@ class PrintJobController extends Controller
         return response()->json(['message' => 'Marked as printed.']);
     }
 
-    private function nextPrintJobId(): string
-    {
-        $number = DB::table('PrintJob')
-            ->whereRaw('"Print_ID" ~ ?', ['^PRN[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("Print_ID" FROM 4) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return 'PRN' . str_pad(
-            (string) $nextNumber,
-            5,
-            '0',
-            STR_PAD_LEFT
-        );
-    }
-
     private function format(PrintJob $job): array
     {
+        $items = json_decode($job->ItemsJson, true) ?? [];
+        if (collect($items)->contains(fn ($item) => empty($item['category']))) {
+            $items = $this->withMenuCategories($items);
+        }
+
         return [
             'Print_ID' => $job->Print_ID,
             'Order_ID' => $job->Order_ID,
             'JobType' => $job->JobType,
             'Title' => $job->Title,
             'Subtitle' => $job->Subtitle,
-            'Items' => json_decode($job->ItemsJson, true),
+            'Items' => $items,
         ];
+    }
+
+    private function withMenuCategories(array $items): array
+    {
+        $names = array_values(array_unique(array_column($items, 'name')));
+        $menuItems = MenuItem::with('category')->whereIn('ItemName', $names)->get();
+        $byName = $menuItems->keyBy(fn ($item) => mb_strtolower($item->ItemName));
+
+        return array_map(function ($item) use ($byName) {
+            $menuItem = $byName->get(mb_strtolower($item['name']));
+            if ($menuItem) {
+                $item['category'] = $menuItem->category->CategoryName ?? null;
+            }
+            return $item;
+        }, $items);
     }
 }

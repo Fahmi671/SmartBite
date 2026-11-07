@@ -41,8 +41,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
         'name': ing['IngredientName'],
         'unit': ing['UnitOfMeasure'],
         'previousClosing': previousClosing,
-        // Defaults to yesterday's closing until today's opening is saved.
-        'openingQty': loggedOpening ?? previousClosing,
+        'openingQty': loggedOpening,
         'closingQty': ing['closingQty'] != null ? double.tryParse(ing['closingQty'].toString()) : null,
         'restockToday': double.tryParse(ing['restockToday']?.toString() ?? '') ?? 0.0,
         'wasteToday': double.tryParse(ing['wasteToday']?.toString() ?? '') ?? 0.0,
@@ -53,7 +52,9 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
 
   Future<void> _refresh() async {
     final future = _load();
-    setState(() => _ingredientsFuture = future);
+    setState(() {
+      _ingredientsFuture = future;
+    });
     await future;
   }
 
@@ -177,6 +178,12 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
                   icon: Icons.nightlight_outlined,
                   filled: false,
                   onTap: () async {
+                    if (_ingredients.any((ingredient) => ingredient['openingQty'] == null)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Save today's opening stock before entering closing stock.")),
+                      );
+                      return;
+                    }
                     await Navigator.push(
                       context,
                       MaterialPageRoute(

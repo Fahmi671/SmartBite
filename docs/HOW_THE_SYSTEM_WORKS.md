@@ -10,6 +10,10 @@ SmartBite is software for running a small restaurant. Three kinds of people use 
 - **The Waiter** — uses a phone app to take orders and handle payments at the table.
 - **Kitchen Staff** — uses the same phone app (a different screen) to track ingredient stock and print kitchen tickets.
 
+On the manager website, open **Sales & Waste Analytics → Sales and Revenue**. Choose **Today**, **This week**, **This month** or a custom date range. Sales and order history default to **All Waiters**. Select a waiter and click **Choose** to review their sales or orders for the selected dates. Under **Waste Analysis**, select **Daily**, **Weekly** or **Monthly**, pick a date and click **Choose**. Weekly reports cover Monday through Sunday. Monthly reports cover the full calendar month. Both show a total per ingredient and the dated kitchen entries with each quantity and reason.
+
+Under **Inventory**, select a date in **Daily ingredient consumption** to review the opening count, restocks, closing count, waste and resulting usage. The **Prediction** page shows forecast ingredient needs, current stock and the recommended quantity to buy.
+
 Under the hood, there are **three separate pieces of software** that work together. Think of them like three different departments in a company — each does its own job, and they talk to each other to get things done.
 
 ## The three pieces

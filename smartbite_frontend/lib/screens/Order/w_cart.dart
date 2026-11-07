@@ -38,7 +38,7 @@ class _CartScreenState extends State<CartScreen> {
     return ApiClient.decode(response);
   }
 
-  Future<void> _queuePrintJob(
+  Future<List<Map<String, dynamic>>> _queuePrintJob(
     String orderId, {
     required String jobType,
     required String title,
@@ -52,13 +52,15 @@ class _CartScreenState extends State<CartScreen> {
       'subtitle': subtitle,
       'items': items,
     });
-    ApiClient.decode(response);
+    final job = ApiClient.decode(response);
+    return (job['Items'] as List).cast<Map<String, dynamic>>();
   }
 
   void _editItem(int index) {
     final itemData = widget.cartItems[index];
     final menuItem = itemData['item'] as Map<String, dynamic>;
-    final modifiers = (menuItem['Modifiers'] as List).cast<Map<String, dynamic>>();
+    final modifiers = (menuItem['Modifiers'] as List)
+        .cast<Map<String, dynamic>>();
     final basePrice = double.parse(menuItem['Price'].toString());
 
     showItemEditSheet(
@@ -67,7 +69,9 @@ class _CartScreenState extends State<CartScreen> {
       basePrice: basePrice,
       availableModifiers: modifiers,
       initialQuantity: itemData['quantity'] as int,
-      initialSelectedModifierIds: Set<String>.from(itemData['selectedModifierIds'] as List? ?? []),
+      initialSelectedModifierIds: Set<String>.from(
+        itemData['selectedModifierIds'] as List? ?? [],
+      ),
       showRemarks: true,
       initialRemark: itemData['remark'] as String? ?? '',
       showRemoveButton: true,
@@ -80,14 +84,20 @@ class _CartScreenState extends State<CartScreen> {
       saveButtonLabel: 'SAVE CHANGES',
       onSave: (quantity, modifierIds, remark) {
         setState(() {
-          final selectedModifiers = modifiers.where((m) => modifierIds.contains(m['Modifier_ID']));
+          final selectedModifiers = modifiers.where(
+            (m) => modifierIds.contains(m['Modifier_ID']),
+          );
           widget.cartItems[index] = {
             'item': menuItem,
             'quantity': quantity,
             'selectedModifierIds': modifierIds,
-            'modifiers': selectedModifiers.map((m) => m['ModifierName'] as String).toList(),
+            'modifiers': selectedModifiers
+                .map((m) => m['ModifierName'] as String)
+                .toList(),
             'remark': remark,
-            'total': calculateUnitPrice(basePrice, modifiers, modifierIds.toSet()) * quantity,
+            'total':
+                calculateUnitPrice(basePrice, modifiers, modifierIds.toSet()) *
+                quantity,
           };
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -101,7 +111,9 @@ class _CartScreenState extends State<CartScreen> {
     // Guards against double-submit.
     if (_submitting) return;
     setState(() => _submitting = true);
-    final orderTypeLabel = widget.orderType == 'DineIn' ? 'Dine-in' : widget.orderType;
+    final orderTypeLabel = widget.orderType == 'DineIn'
+        ? 'Dine-in'
+        : widget.orderType;
     try {
       final order = await _createOrder(
         orderType: orderTypeLabel,
@@ -112,6 +124,7 @@ class _CartScreenState extends State<CartScreen> {
             'menu_item_id': menuItem['MenuItem_ID'],
             'quantity': cartItem['quantity'],
             'modifier_ids': cartItem['selectedModifierIds'],
+            'remark': cartItem['remark'],
           };
         }).toList(),
       );
@@ -122,6 +135,7 @@ class _CartScreenState extends State<CartScreen> {
         final menuItem = cartItem['item'] as Map<String, dynamic>;
         return {
           'name': menuItem['ItemName'],
+          'category': menuItem['Category'],
           'quantity': cartItem['quantity'],
           'modifiers': cartItem['modifiers'],
           'remark': cartItem['remark'],
@@ -133,17 +147,28 @@ class _CartScreenState extends State<CartScreen> {
         tableNumber: widget.tableNumber,
       );
 
-      // Queue the print job; ignore failures since the order already succeeded.
+      // The order is already saved, so report a print failure without resubmitting it.
+      late final List<Map<String, dynamic>> queuedTicketItems;
       try {
-        await _queuePrintJob(
+        queuedTicketItems = await _queuePrintJob(
           order['Order_ID'] as String,
           jobType: 'New Order',
           title: 'NEW ORDER TICKET',
           subtitle: subtitle,
           items: ticketItems,
         );
-      } on OrderServiceException {
-        // Ignored.
+      } catch (_) {
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Order saved, but the kitchen ticket could not be queued. Open the order and reprint it.',
+            ),
+          ),
+        );
+        return;
       }
 
       if (!mounted) return;
@@ -152,7 +177,7 @@ class _CartScreenState extends State<CartScreen> {
         context,
         title: 'NEW ORDER TICKET',
         subtitle: subtitle,
-        items: ticketItems,
+        items: queuedTicketItems,
       );
 
       if (mounted) {
@@ -160,7 +185,9 @@ class _CartScreenState extends State<CartScreen> {
       }
     } on OrderServiceException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -168,12 +195,13 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    double grandTotal = widget.cartItems.fold(0, (sum, item) => sum + item['total']);
+    double grandTotal = widget.cartItems.fold(
+      0,
+      (sum, item) => sum + item['total'],
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Review Order'),
-      ),
+      appBar: AppBar(title: const Text('Review Order')),
       body: widget.cartItems.isEmpty
           ? const Center(child: Text('Cart is empty'))
           : ListView.builder(
@@ -182,7 +210,8 @@ class _CartScreenState extends State<CartScreen> {
               itemBuilder: (context, index) {
                 final item = widget.cartItems[index];
                 final menuItem = item['item'] as Map<String, dynamic>;
-                final List<String> modifiers = (item['modifiers'] as List).cast<String>();
+                final List<String> modifiers = (item['modifiers'] as List)
+                    .cast<String>();
                 final String remark = item['remark'] as String? ?? '';
 
                 return Card(
@@ -199,7 +228,10 @@ class _CartScreenState extends State<CartScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: AppColors.background,
                                   borderRadius: BorderRadius.circular(8),
@@ -234,23 +266,35 @@ class _CartScreenState extends State<CartScreen> {
                                           color: Colors.grey,
                                         ),
                                       ),
-                                      ...modifiers.map((m) => Text(
-                                            '• $m',
-                                            style: const TextStyle(fontSize: 14),
-                                          )),
+                                      ...modifiers.map(
+                                        (m) => Text(
+                                          '• $m',
+                                          style: const TextStyle(fontSize: 14),
+                                        ),
+                                      ),
                                       const SizedBox(height: 8),
                                     ],
                                     if (remark.isNotEmpty) ...[
                                       Container(
                                         padding: const EdgeInsets.all(8),
                                         decoration: BoxDecoration(
-                                          color: AppColors.warningBg, // Light yellow
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: AppColors.warningIcon.withOpacity(0.3)), // 30% opacity yellow
+                                          color: AppColors
+                                              .warningBg, // Light yellow
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: AppColors.warningIcon
+                                                .withOpacity(0.3),
+                                          ), // 30% opacity yellow
                                         ),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.info_outline, size: 16, color: AppColors.warningIcon),
+                                            const Icon(
+                                              Icons.info_outline,
+                                              size: 16,
+                                              color: AppColors.warningIcon,
+                                            ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text(
@@ -349,11 +393,18 @@ class _CartScreenState extends State<CartScreen> {
                             ? const SizedBox(
                                 width: 24,
                                 height: 24,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Text(
-                                widget.isAddingToExisting ? 'ADD TO ORDER' : 'SUBMIT ORDER',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                widget.isAddingToExisting
+                                    ? 'ADD TO ORDER'
+                                    : 'SUBMIT ORDER',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                       ),
                     ),

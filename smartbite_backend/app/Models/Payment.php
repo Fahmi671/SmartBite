@@ -40,4 +40,9 @@ class Payment extends Model
     {
         return $this->belongsTo(Order::class, 'Order_ID', 'Order_ID');
     }
+
+    public function itemAllocations()
+    {
+        return $this->hasMany(PaymentItem::class, 'Payment_ID', 'Payment_ID');
+    }
 }

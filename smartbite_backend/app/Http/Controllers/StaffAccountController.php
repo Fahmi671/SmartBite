@@ -6,8 +6,8 @@ use App\Models\KitchenStaff;
 use App\Models\Manager;
 use App\Models\User;
 use App\Models\Waiter;
+use App\Support\Ids;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class StaffAccountController extends Controller
 {
@@ -126,29 +126,16 @@ class StaffAccountController extends Controller
 
     private function nextUserId(string $role): string
     {
-        $prefix = match ($role) {
-            'Manager' => 'M',
-            'Waiter' => 'W',
-            'KitchenStaff' => 'K',
+        // Each role counts independently, so each has its own sequence.
+        [$sequence, $prefix] = match ($role) {
+            'Manager' => ['manager_id_seq', 'M'],
+            'Waiter' => ['waiter_id_seq', 'W'],
+            'KitchenStaff' => ['kitchenstaff_id_seq', 'K'],
             default => throw new \InvalidArgumentException(
                 "Unknown staff role: {$role}"
             ),
         };
 
-        $number = DB::table('User')
-            ->whereRaw('"User_ID" ~ ?', ['^' . $prefix . '[0-9]+$'])
-            ->selectRaw(
-                'MAX(CAST(SUBSTRING("User_ID" FROM 2) AS BIGINT)) AS max_id'
-            )
-            ->value('max_id');
-
-        $nextNumber = ($number ?? 0) + 1;
-
-        return $prefix . str_pad(
-            (string) $nextNumber,
-            3,
-            '0',
-            STR_PAD_LEFT
-        );
+        return Ids::make($sequence, $prefix, 3);
     }
 }

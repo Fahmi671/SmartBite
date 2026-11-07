@@ -16,7 +16,7 @@ class ReceiptController extends Controller
     // Returns receipt data as JSON, optionally scoped to one payment.
     public function show(Request $request, string $orderId)
     {
-        [$order, $items, $payment] = $this->receiptData($orderId, $request->query('payment_id'));
+        [$order, $items, $payment, $itemizedPayment] = $this->receiptData($orderId, $request->query('payment_id'));
 
         return response()->json([
             'order' => $order,
@@ -27,13 +27,14 @@ class ReceiptController extends Controller
                 'Subtotal' => $i->Subtotal,
             ]),
             'payment' => $payment,
+            'itemizedPayment' => $itemizedPayment,
         ]);
     }
 
     public function pdf(Request $request, string $orderId)
     {
-        [$order, $items, $payment] = $this->receiptData($orderId, $request->query('payment_id'));
-        $pdf = Pdf::loadView('receipts.order', compact('order', 'items', 'payment'));
+        [$order, $items, $payment, $itemizedPayment] = $this->receiptData($orderId, $request->query('payment_id'));
+        $pdf = Pdf::loadView('receipts.order', compact('order', 'items', 'payment', 'itemizedPayment'));
 
         return $pdf->stream("receipt-{$orderId}.pdf");
     }
@@ -43,10 +44,10 @@ class ReceiptController extends Controller
     {
         $validated = $request->validate(['email' => 'required|email']);
 
-        [$order, $items, $payment] = $this->receiptData($orderId, $request->query('payment_id'));
+        [$order, $items, $payment, $itemizedPayment] = $this->receiptData($orderId, $request->query('payment_id'));
 
         try {
-            Mail::to($validated['email'])->send(new ReceiptMail($order, $items, $payment));
+            Mail::to($validated['email'])->send(new ReceiptMail($order, $items, $payment, $itemizedPayment));
         } catch (\Throwable $e) {
             report($e);
 
@@ -61,12 +62,26 @@ class ReceiptController extends Controller
     private function receiptData(string $orderId, ?string $paymentId = null): array
     {
         $order = Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();
-        $items = OrderItem::with('menuItem')->where('Order_ID', $orderId)->get();
-
         $payment = $paymentId
             ? Payment::where('Order_ID', $orderId)->where('Payment_ID', $paymentId)->firstOrFail()
             : Payment::where('Order_ID', $orderId)->orderByDesc('PaymentDate')->orderByDesc('PaymentTime')->first();
 
-        return [$order, $items, $payment];
+        $payment?->load('itemAllocations.orderItem.menuItem');
+        $itemizedPayment = $payment?->itemAllocations->isNotEmpty() ?? false;
+
+        if ($itemizedPayment) {
+            $items = $payment->itemAllocations->map(function ($allocation) {
+                $item = clone $allocation->orderItem;
+                $originalQuantity = (int) $item->Quantity;
+                $quantityPaid = (int) $allocation->QuantityPaid;
+                $item->setAttribute('Quantity', $quantityPaid);
+                $item->setAttribute('Subtotal', round((float) $item->Subtotal / $originalQuantity * $quantityPaid, 2));
+                return $item;
+            });
+        } else {
+            $items = OrderItem::with('menuItem')->where('Order_ID', $orderId)->get();
+        }
+
+        return [$order, $items, $payment, $itemizedPayment];
     }
 }

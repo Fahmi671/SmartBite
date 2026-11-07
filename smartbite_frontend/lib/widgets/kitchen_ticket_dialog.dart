@@ -10,6 +10,9 @@ String _formatPrintedAt(DateTime dt) {
   return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour12:$minute $period';
 }
 
+bool _isDrink(Map<String, dynamic> item) =>
+    (item['category'] as String? ?? '').trim().toLowerCase() == 'minuman';
+
 // Shows a dialog previewing what was sent to the kitchen printer.
 Future<void> showKitchenTicket(
   BuildContext context, {
@@ -40,8 +43,32 @@ class _KitchenTicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final foodItems = items.where((item) => !_isDrink(item)).toList();
+    final drinkItems = items.where(_isDrink).toList();
+    final printedAt = _formatPrintedAt(DateTime.now());
+
+    Widget section(String heading, List<Map<String, dynamic>> sectionItems) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+            const SizedBox(height: 6),
+            Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4)),
+            const SizedBox(height: 2),
+            Text(printedAt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            const SizedBox(height: 12),
+            const _DashedDivider(),
+            const SizedBox(height: 8),
+            Text(heading, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.0)),
+            const SizedBox(height: 8),
+            ...sectionItems.map((item) => _TicketLine(item: item)),
+          ],
+        );
+
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360),
+      constraints: BoxConstraints(
+        maxWidth: 360,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -59,33 +86,24 @@ class _KitchenTicketCard extends StatelessWidget {
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 const Icon(Icons.receipt_long, color: AppColors.primary, size: 28),
                 const SizedBox(height: 8),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, letterSpacing: 1.0),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatPrintedAt(DateTime.now()),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
-                ),
-                const SizedBox(height: 16),
-                const _DashedDivider(),
-                const SizedBox(height: 12),
-                ...items.map((item) => _TicketLine(item: item)),
+                  if (foodItems.isNotEmpty) section('MAKANAN', foodItems),
+                  if (foodItems.isNotEmpty && drinkItems.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const _DashedDivider(),
+                    const SizedBox(height: 4),
+                    const Text('CUT HERE', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    const _DashedDivider(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (drinkItems.isNotEmpty) section('MINUMAN', drinkItems),
                 const SizedBox(height: 4),
                 const _DashedDivider(),
                 const SizedBox(height: 12),
@@ -94,7 +112,8 @@ class _KitchenTicketCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic),
                 ),
-              ],
+                ],
+              ),
             ),
           ),
           Positioned(
