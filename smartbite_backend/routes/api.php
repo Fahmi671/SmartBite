@@ -29,9 +29,7 @@ Route::middleware(['auth:sanctum', 'user-status'])->group(function () {
         Route::get('/orders', [OrderController::class, 'index']);
         Route::post('/orders', [OrderController::class, 'store']);
         Route::get('/orders/{id}', [OrderController::class, 'show']);
-        Route::post('/orders/{id}/items', [OrderController::class, 'addItem']);
-        Route::patch('/orders/{id}/items/{itemId}', [OrderController::class, 'updateItem']);
-        Route::delete('/orders/{id}/items/{itemId}', [OrderController::class, 'removeItem']);
+        Route::post('/orders/{id}/changes', [OrderController::class, 'saveChanges']);
 
         Route::get('/qr-payment', [QrPaymentController::class, 'apiShow']);
 
@@ -40,7 +38,6 @@ Route::middleware(['auth:sanctum', 'user-status'])->group(function () {
         Route::post('/orders/{id}/payments', [PaymentController::class, 'store']);
 
         Route::get('/orders/{id}/receipt', [ReceiptController::class, 'show']);
-        Route::get('/orders/{id}/receipt/pdf', [ReceiptController::class, 'pdf']);
         Route::post('/orders/{id}/receipt/email', [ReceiptController::class, 'email']);
 
         Route::post('/print-jobs', [PrintJobController::class, 'store']);

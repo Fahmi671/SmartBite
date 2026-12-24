@@ -1,8 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Order/w_cart.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
+
+/// The [count] best sellers in [items] by all-time quantity sold. Ties keep menu (A-Z) order; unsold items never qualify.
+List<Map<String, dynamic>> topSellers(List<Map<String, dynamic>> items, int count) {
+  int sold(int i) => items[i]['TotalSold'] as int? ?? 0;
+  final ranked = [for (var i = 0; i < items.length; i++) if (sold(i) > 0) i]
+    ..sort((a, b) => sold(a) != sold(b) ? sold(b) - sold(a) : a - b);
+  return [for (final i in ranked.take(count)) items[i]];
+}
 
 class MenuScreen extends StatefulWidget {
   final String orderType;
@@ -28,11 +38,37 @@ class _MenuScreenState extends State<MenuScreen> {
   List<String> _categories = ['All'];
 
   final List<Map<String, dynamic>> _cartItems = [];
+  Timer? _refreshTimer;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
     _menuFuture = _loadMenu();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) => _refreshMenu());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  // Keeps the menu in step with what the kitchen marks unavailable.
+  Future<void> _refreshMenu() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      await _loadMenu();
+      if (!mounted) return;
+      setState(() {
+        if (!_categories.contains(_selectedCategory)) _selectedCategory = 'All';
+      });
+    } on Exception {
+      // Keep showing the last menu and try again at the next refresh.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<List<Map<String, dynamic>>> _fetchMenuItems() async {
@@ -120,9 +156,12 @@ class _MenuScreenState extends State<MenuScreen> {
             );
           }
 
-          final filteredItems = _selectedCategory == 'All'
+          final showAll = _selectedCategory == 'All';
+          final categoryItems = showAll
               ? _menuItems
               : _menuItems.where((item) => item['Category'] == _selectedCategory).toList();
+          final top = topSellers(categoryItems, showAll ? 4 : 2);
+          final filteredItems = [...top, ...categoryItems.where((item) => !top.contains(item))];
 
           return Column(
             children: [
@@ -163,6 +202,8 @@ class _MenuScreenState extends State<MenuScreen> {
                 child: filteredItems.isEmpty
                     ? const Center(child: Text('No menu items in this category.'))
                     : ListView.builder(
+                        // A new list per category, so it opens at the top sellers.
+                        key: ValueKey(_selectedCategory),
                         padding: const EdgeInsets.all(16),
                         itemCount: filteredItems.length,
                         itemBuilder: (context, index) {
@@ -180,6 +221,24 @@ class _MenuScreenState extends State<MenuScreen> {
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
+                                          if (index < top.length) ...[
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.warningBg,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: const Text(
+                                                '🔥 Top Seller',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.warningText,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 6),
+                                          ],
                                           Text(
                                             item['ItemName'] as String,
                                             style: const TextStyle(
@@ -236,7 +295,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   color: Colors.white,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, -5),
                     ),
@@ -255,8 +314,11 @@ class _MenuScreenState extends State<MenuScreen> {
                         ),
                       ),
                     );
-                    if (widget.isAddingToExisting && result != null && context.mounted) {
+                    if (!context.mounted) return;
+                    if (widget.isAddingToExisting && result != null) {
                       Navigator.pop(context, result);
+                    } else {
+                      setState(() {}); // the cart may have changed
                     }
                   },
                   child: Row(
@@ -265,7 +327,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
+                          color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text('${_cartItems.length} items'),

@@ -21,7 +21,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     super.initState();
     _controllers = widget.ingredients
         .map((ingredient) => TextEditingController(
-              text: (ingredient['openingQty'] ?? ingredient['previousClosing'] ?? 0.0).toString(),
+              text: ((ingredient['openingQty'] ?? ingredient['previousClosing']) as num?)?.toStringAsFixed(2) ?? '',
             ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
@@ -33,6 +33,16 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  // e.g. "Last closing: 4.00 (25 Oct)", so staff can see how old the filled-in number is.
+  String _lastClosingLabel(Map<String, dynamic> ingredient) {
+    final quantity = ingredient['previousClosing'] as num?;
+    final date = DateTime.tryParse(ingredient['previousClosingDate']?.toString() ?? '');
+    if (quantity == null) return 'Never counted at closing';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final day = date == null ? '' : ' (${date.day} ${months[date.month - 1]})';
+    return 'Last closing: ${quantity.toStringAsFixed(2)}$day';
   }
 
   Future<void> _saveOpeningStock() async {
@@ -120,6 +130,10 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
                         ),
                         Text(
                           'Unit: ${ingredient['unit']}',
+                          style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        ),
+                        Text(
+                          _lastClosingLabel(ingredient),
                           style: const TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],

@@ -152,7 +152,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Waste Today: ${ingredient['wasteToday']} ${ingredient['unit']}',
+                          'Waste Today: ${(ingredient['wasteToday'] as num).toStringAsFixed(2)} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ],

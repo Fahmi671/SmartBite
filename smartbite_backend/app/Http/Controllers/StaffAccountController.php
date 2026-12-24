@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\Waiter;
 use App\Support\Ids;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class StaffAccountController extends Controller
 {
@@ -29,7 +31,7 @@ class StaffAccountController extends Controller
 
     public function create()
     {
-        return view('Staff.AddStaffAccount');
+        return view('Staff.AddStaffAccount', ['actorIsOwner' => $this->isOwner(Auth::id())]);
     }
 
     public function store(Request $request)
@@ -41,6 +43,8 @@ class StaffAccountController extends Controller
             'status' => 'required|in:Active,Resigned',
             'role' => 'required|in:Manager,Waiter,KitchenStaff',
         ], self::ROLE_RULES));
+
+        $this->assertMayMakeOwner($validated);
 
         $userId = $this->nextUserId($validated['role']);
 
@@ -55,19 +59,25 @@ class StaffAccountController extends Controller
 
         $this->saveRoleDetails($userId, $validated);
 
-        return redirect('/staff/listofstaffaccount')->with('success', 'Successfully Added');
+        return redirect('/staff')->with('success', 'Successfully Added');
     }
 
     public function edit(string $id)
     {
         $user = User::with(['manager', 'waiter', 'kitchenStaff'])->findOrFail($id);
+        $this->assertMayEdit($id);
 
-        return view('Staff.EditStaffAccount', compact('user'));
+        return view('Staff.EditStaffAccount', [
+            'user' => $user,
+            'isOwner' => $this->isOwner($id),
+            'actorIsOwner' => $this->isOwner(Auth::id()),
+        ]);
     }
 
     public function update(Request $request, string $id)
     {
         $user = User::findOrFail($id);
+        $this->assertMayEdit($id);
 
         $validated = $request->validate(array_merge([
             'full_name' => 'required|string|max:100',
@@ -76,6 +86,14 @@ class StaffAccountController extends Controller
             'status' => 'required|in:Active,Resigned',
             'role' => 'required|in:Manager,Waiter,KitchenStaff',
         ], self::ROLE_RULES));
+
+        if ($this->isOwner($id)) {
+            if ($validated['role'] !== 'Manager' || $validated['status'] !== 'Active' || ! $validated['is_owner']) {
+                throw ValidationException::withMessages(['role' => 'The owner account must stay an active owner.']);
+            }
+        } else {
+            $this->assertMayMakeOwner($validated);
+        }
 
         $user->User_FullName = $validated['full_name'];
         $user->User_PhoneNumber = $validated['phone_number'];
@@ -102,17 +120,41 @@ class StaffAccountController extends Controller
 
         $this->saveRoleDetails($id, $validated);
 
-        return redirect('/staff/listofstaffaccount')->with('success', 'Successfully Edited');
+        return redirect('/staff')->with('success', 'Successfully Edited');
     }
 
     public function destroy(string $id)
     {
+        if ($this->isOwner($id)) {
+            return redirect('/staff')->withErrors(['owner' => 'The owner account cannot be deleted.']);
+        }
+
         Manager::where('User_ID', $id)->delete();
         Waiter::where('User_ID', $id)->delete();
         KitchenStaff::where('User_ID', $id)->delete();
         User::where('User_ID', $id)->delete();
 
-        return redirect('/staff/listofstaffaccount')->with('success', 'Successfully Deleted');
+        return redirect('/staff')->with('success', 'Successfully Deleted');
+    }
+
+    private function isOwner(string $userId): bool
+    {
+        return Manager::where('User_ID', $userId)->where('IsOwner', true)->exists();
+    }
+
+    // The owner is the main account, so other managers cannot open or change it.
+    private function assertMayEdit(string $userId): void
+    {
+        if ($this->isOwner($userId) && ! $this->isOwner(Auth::id())) {
+            throw ValidationException::withMessages(['owner' => 'Only the owner can edit the owner account.'])->redirectTo('/staff');
+        }
+    }
+
+    private function assertMayMakeOwner(array $validated): void
+    {
+        if ($validated['role'] === 'Manager' && $validated['is_owner'] && ! $this->isOwner(Auth::id())) {
+            throw ValidationException::withMessages(['is_owner' => 'Only the owner can make another manager an owner.']);
+        }
     }
 
     private function saveRoleDetails(string $userId, array $validated): void

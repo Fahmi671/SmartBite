@@ -3,12 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smartbite_waiter/main.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 
-// The order/cart/payment/receipt widget tests that used to live here
-// exercised dummy, hardcoded data (no network involved). Those screens now
-// call the real backend via OrderService, so testing them needs either a
-// live Laravel server or an injectable HTTP client to mock — neither exists
-// in this project yet, so the old tests were removed rather than left
-// broken. Re-add them once OrderService takes an injectable http.Client.
 void main() {
   testWidgets('App boots to the Login screen', (WidgetTester tester) async {
     await tester.pumpWidget(const SmartBiteWaiterApp());

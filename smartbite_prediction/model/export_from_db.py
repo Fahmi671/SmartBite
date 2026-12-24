@@ -1,106 +1,86 @@
-"""Offline script that exports real consumption history from the DB to a CSV for training."""
+"""Step 1: calculate daily usage from the database and save it for training.
 
+Run from the smartbite_prediction folder:  venv\\Scripts\\python model\\export_from_db.py
+It only reads the database. The result is saved in model/data/consumption_history.csv.
+"""
+
+import csv
 import os
 from pathlib import Path
 
-import pandas as pd
 import psycopg2
 from dotenv import load_dotenv
 
-# Loads DB credentials from smartbite_prediction/.env.
-load_dotenv(Path(__file__).parent.parent / ".env")
+FOLDER = Path(__file__).parent
+CSV_PATH = FOLDER / "data" / "consumption_history.csv"
 
-OUTPUT_PATH = Path(__file__).parent / "data" / "consumption_history.csv"
+# Daily usage = opening + restock - closing - waste, for days that have a closing count.
+# A count before 2 AM belongs to the working day before. Laravel uses the same rules in
+# app/Support/IngredientStock.php, so change both together.
+DAILY_USAGE_SQL = """
+    WITH stock AS (
+        SELECT "Ingredient_ID" AS ingredient_id,
+               CASE WHEN "LogTime" < '02:00:00' THEN "LogDate" - 1 ELSE "LogDate" END AS date,
+               "LogType" AS type,
+               "Quantity" AS quantity
+        FROM "StockHistoryLog"
+    ),
+    days AS (
+        SELECT ingredient_id, date,
+               COALESCE(MAX(quantity) FILTER (WHERE type = 'Opening'), 0) AS opening,
+               COALESCE(SUM(quantity) FILTER (WHERE type = 'Restock'), 0) AS restock,
+               MAX(quantity) FILTER (WHERE type = 'Closing') AS closing
+        FROM stock
+        GROUP BY ingredient_id, date
+    ),
+    waste AS (
+        SELECT "Ingredient_ID" AS ingredient_id, "LogDate" AS date, SUM("QuantityWaste") AS quantity
+        FROM "WasteLog"
+        GROUP BY "Ingredient_ID", "LogDate"
+    )
+    SELECT ingredient_id, date,
+           GREATEST(opening + restock - closing - COALESCE(waste.quantity, 0), 0) AS quantity
+    FROM days
+    LEFT JOIN waste USING (ingredient_id, date)
+    WHERE closing IS NOT NULL
+    ORDER BY ingredient_id, date
+"""
 
 
-def connect_to_database():
-    return psycopg2.connect(
+def fetch_daily_usage() -> list[tuple]:
+    """Returns one (ingredient_id, date, quantity) row per ingredient per working day."""
+    load_dotenv(FOLDER.parent / ".env")
+    connection = psycopg2.connect(
         host=os.environ["DB_HOST"],
         port=os.environ["DB_PORT"],
         dbname=os.environ["DB_NAME"],
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASSWORD"],
     )
-
-
-def fetch_stock_logs(conn) -> pd.DataFrame:
-    sql = """
-        SELECT "Ingredient_ID", "LogDate", "LogType", "Quantity"
-        FROM "StockHistoryLog"
-        ORDER BY "Ingredient_ID", "LogDate"
-    """
-    return pd.read_sql(sql, conn)
-
-
-def fetch_waste_logs(conn) -> pd.DataFrame:
-    # Waste is logged separately; sum per ingredient/day and merge in below.
-    sql = """
-        SELECT "Ingredient_ID", "LogDate", SUM("QuantityWaste") AS waste
-        FROM "WasteLog"
-        GROUP BY "Ingredient_ID", "LogDate"
-    """
-    return pd.read_sql(sql, conn)
-
-
-def reshape_stock_logs_to_wide_format(stock_df: pd.DataFrame) -> pd.DataFrame:
-    """Turns one row per (ingredient, day, log type) into one row per (ingredient, day)
-    with separate Opening/Closing/Restock columns."""
-    wide_df = stock_df.pivot_table(
-        index=["Ingredient_ID", "LogDate"], columns="LogType", values="Quantity", aggfunc="sum"
-    ).reset_index()
-
-    # Ensure all three columns exist even if a log type never occurs.
-    for column in ["Opening", "Closing", "Restock"]:
-        if column not in wide_df.columns:
-            wide_df[column] = pd.NA
-
-    return wide_df
-
-
-def compute_daily_consumption(wide_stock_df: pd.DataFrame, waste_df: pd.DataFrame) -> pd.DataFrame:
-    """Consumption = Opening + Restock − Closing − Waste, for days that have a real Closing entry."""
-    # Remember which rows had a real Closing log BEFORE filling missing values with 0 —
-    # otherwise a missing log looks identical to a genuine zero-stock day.
-    has_real_closing = wide_stock_df["Closing"].notna()
-
-    wide_stock_df = wide_stock_df.copy()
-    wide_stock_df[["Opening", "Closing", "Restock"]] = wide_stock_df[["Opening", "Closing", "Restock"]].fillna(0.0)
-
-    merged = wide_stock_df.merge(waste_df, on=["Ingredient_ID", "LogDate"], how="left")
-    merged["waste"] = merged["waste"].fillna(0.0)
-    merged = merged[has_real_closing].copy()  # drop days without a real Closing log
-
-    # Consumption can't be negative — clip any data-entry inconsistencies at 0.
-    merged["quantity"] = (merged["Opening"] + merged["Restock"] - merged["Closing"] - merged["waste"]).clip(lower=0)
-
-    merged = merged.rename(columns={"Ingredient_ID": "ingredient_id", "LogDate": "date"})
-    return merged[["ingredient_id", "date", "quantity"]].sort_values(["ingredient_id", "date"])
-
-
-def fetch_consumption() -> pd.DataFrame:
-    """Reconstructs each ingredient's daily consumption from stock and waste logs."""
-    conn = connect_to_database()
-    stock_df = fetch_stock_logs(conn)
-    waste_df = fetch_waste_logs(conn)
-    conn.close()
-
-    if stock_df.empty:
-        return pd.DataFrame(columns=["ingredient_id", "date", "quantity"])
-
-    wide_stock_df = reshape_stock_logs_to_wide_format(stock_df)
-    return compute_daily_consumption(wide_stock_df, waste_df)
+    try:
+        connection.set_session(readonly=True)
+        with connection.cursor() as cursor:
+            cursor.execute(DAILY_USAGE_SQL)
+            return cursor.fetchall()
+    finally:
+        connection.close()
 
 
 def main():
-    df = fetch_consumption()
-
-    if df.empty:
-        print("No closed stock days found in the database — nothing to export.")
+    rows = fetch_daily_usage()
+    if not rows:
+        print("No closing counts found, so there is nothing to export.")
         return
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(OUTPUT_PATH, index=False)
-    print(f"Exported {len(df)} consumption record(s) across {df['ingredient_id'].nunique()} ingredient(s) to {OUTPUT_PATH}")
+    CSV_PATH.parent.mkdir(exist_ok=True)
+    with open(CSV_PATH, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["ingredient_id", "date", "quantity"])
+        writer.writerows(rows)
+
+    ingredients = {row[0] for row in rows}
+    dates = {row[1] for row in rows}
+    print(f"Saved {len(rows)} rows: {len(ingredients)} ingredients, {len(dates)} working days, {min(dates)} to {max(dates)}")
 
 
 if __name__ == "__main__":

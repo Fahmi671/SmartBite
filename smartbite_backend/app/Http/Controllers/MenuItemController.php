@@ -9,6 +9,7 @@ use App\Models\Modifier;
 use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class MenuItemController extends Controller
 {
@@ -48,7 +49,7 @@ class MenuItemController extends Controller
 
         $this->syncModifiers($menuItemId, $validated['modifier_ids'] ?? []);
 
-        return redirect('/menu/listmenuitem')->with('success', 'Successfully Added');
+        return redirect('/menu/items')->with('success', 'Successfully Added');
     }
 
     public function show(string $id)
@@ -89,21 +90,25 @@ class MenuItemController extends Controller
 
         $this->syncModifiers($id, $validated['modifier_ids'] ?? []);
 
-        return redirect('/menu/viewmenuitem/'.$id)->with('success', 'Successfully Edited');
+        return redirect('/menu/items/'.$id)->with('success', 'Successfully Edited');
     }
 
     public function destroy(string $id)
     {
-        MenuItemModifier::where('MenuItem_ID', $id)->delete();
-        MenuItem::where('MenuItem_ID', $id)->delete();
+        DB::transaction(function () use ($id) {
+            MenuItemModifier::where('MenuItem_ID', $id)->delete();
+            MenuItem::where('MenuItem_ID', $id)->delete();
+        });
 
-        return redirect('/menu/listmenuitem')->with('success', 'Successfully Deleted');
+        return redirect('/menu/items')->with('success', 'Successfully Deleted');
     }
 
     // Read-only menu list for the mobile app, with category and modifiers embedded.
     public function apiIndex()
     {
-        $menuItems = MenuItem::with(['category', 'modifiers'])->orderBy('ItemName')->get();
+        $menuItems = MenuItem::with(['category', 'modifiers'])
+            ->withSum('orderItems as total_sold', 'Quantity') // all orders ever, for the waiter's top sellers
+            ->orderBy('ItemName')->get();
 
         return response()->json($menuItems->map(fn ($item) => [
             'MenuItem_ID' => $item->MenuItem_ID,
@@ -111,6 +116,7 @@ class MenuItemController extends Controller
             'Category' => $item->category->CategoryName ?? null,
             'Price' => $item->Price,
             'IsAvailable' => $item->IsAvailable,
+            'TotalSold' => (int) $item->total_sold,
             'Modifiers' => $item->modifiers->map(fn ($m) => [
                 'Modifier_ID' => $m->Modifier_ID,
                 'ModifierName' => $m->ModifierName,
@@ -136,10 +142,10 @@ class MenuItemController extends Controller
         return $request->validate([
             'item_name' => 'required|string|max:100',
             'category_id' => 'required|exists:Category,Category_ID',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0|max:99999.99',
             'modifier_ids' => 'array',
             'modifier_ids.*' => 'exists:Modifier,Modifier_ID',
-        ]);
+        ], ['price.max' => 'The price is too high.']);
     }
 
     private function nameTaken(string $itemName): bool

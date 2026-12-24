@@ -29,6 +29,14 @@ class AuthAndAccessSystemTest extends SystemTestCase
             ->assertJsonStructure(['token']);
     }
 
+    public function test_login_tells_the_app_the_employment_type(): void
+    {
+        $login = fn (string $id) => $this->postJson('/api/login', ['user_id' => $id, 'password' => 'secret123'])->assertOk();
+        $this->assertSame('Full-Time', $login('W001')->json('employment_type'));
+        $this->assertSame('Part-Time', $login('W002')->json('employment_type'));
+        $this->assertNull($login('K001')->json('employment_type'));
+    }
+
     public function test_manager_cannot_log_in_through_the_mobile_api(): void
     {
         $this->postJson('/api/login', ['user_id' => 'M001', 'password' => 'secret123'])
@@ -127,7 +135,7 @@ class AuthAndAccessSystemTest extends SystemTestCase
     {
         $this->get('/dashboard')->assertRedirect('/');
         $this->get('/analytics')->assertRedirect('/');
-        $this->get('/menu/listmenuitem')->assertRedirect('/');
+        $this->get('/menu/items')->assertRedirect('/');
     }
 
     public function test_manager_can_log_in_to_the_web_dashboard(): void

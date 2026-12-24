@@ -62,7 +62,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('List of Orders'),
@@ -73,6 +73,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
             tabs: [
               Tab(text: 'Open'),
               Tab(text: 'Paid'),
+              Tab(text: 'Cancelled'),
             ],
           ),
         ),
@@ -102,10 +103,13 @@ class _OrderListScreenState extends State<OrderListScreen> {
             final openOrders = orders.where((o) => o['status'] == 'Open').toList();
             final paidOrders = orders.where((o) => o['status'] == 'Paid').toList();
 
+            final cancelledOrders = orders.where((o) => o['status'] == 'Cancelled').toList();
+
             return TabBarView(
               children: [
                 _buildOrderTab(openOrders, 'No open orders.'),
                 _buildOrderTab(paidOrders, 'No paid orders yet.'),
+                _buildOrderTab(cancelledOrders, 'No cancelled orders.'),
               ],
             );
           },
@@ -140,6 +144,8 @@ class _OrderListScreenState extends State<OrderListScreen> {
     switch (status) {
       case 'Paid':
         return AppColors.statusPaid;
+      case 'Cancelled':
+        return Colors.red;
       case 'Open':
       default:
         return AppColors.statusOpen;
@@ -180,7 +186,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
+                      color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(

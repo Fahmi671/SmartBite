@@ -7,14 +7,13 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\IngredientStock;
+use App\Support\WorkingDay;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        $today = now()->toDateString();
-
-        $todaysPayments = Payment::where('PaymentDate', $today)->get();
+        $todaysPayments = Payment::where(WorkingDay::column('Payment'), WorkingDay::today()->toDateString())->get();
         $todaysSales = (float) $todaysPayments->sum('AmountPaid');
         $todaysTransactionCount = $todaysPayments->count();
 

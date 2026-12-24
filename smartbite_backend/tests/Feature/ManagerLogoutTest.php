@@ -28,7 +28,7 @@ class ManagerLogoutTest extends TestCase
 
         $this->post('/login', ['user_id' => 'M001', 'password' => 'secret123'])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($manager);
-        $page = $this->withSession(['manager_draft' => 'private session data'])->get('/menu/listmodifiers')->assertOk();
+        $page = $this->withSession(['manager_draft' => 'private session data'])->get('/menu/modifiers')->assertOk();
         $this->assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
 
         $dom = new DOMDocument;
@@ -49,7 +49,7 @@ class ManagerLogoutTest extends TestCase
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertNotSame($token, csrf_token());
         $this->app['auth']->forgetGuards();
-        foreach (['/dashboard', '/analytics', '/menu/listmenuitem', '/inventory/listinventory', '/staff/listofstaffaccount', '/prediction/demandprediction', '/qrimage'] as $path) {
+        foreach (['/dashboard', '/analytics', '/menu/items', '/inventory', '/staff', '/demand-prediction', '/qr-payment'] as $path) {
             $this->get($path)->assertRedirect('/');
         }
         $this->get('/')->assertOk()->assertSee('Password');

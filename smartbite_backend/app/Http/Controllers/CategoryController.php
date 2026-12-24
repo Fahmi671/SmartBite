@@ -20,7 +20,7 @@ class CategoryController extends Controller
             'type' => $type,
             'isInventory' => $type === 'inventory',
             'heading' => $type === 'inventory' ? 'Ingredient Categories' : 'Menu Categories',
-            'backUrl' => $type === 'inventory' ? '/inventory/listinventory' : '/menu/listmenuitem',
+            'backUrl' => $type === 'inventory' ? '/inventory' : '/menu/items',
             'backLabel' => $type === 'inventory' ? 'Back to Inventory' : 'Back to Menu',
         ]);
     }
@@ -33,7 +33,7 @@ class CategoryController extends Controller
             'type' => $type,
             'isInventory' => $type === 'inventory',
             'heading' => $type === 'inventory' ? 'Add Ingredient Category' : 'Add Menu Category',
-            'listUrl' => "/menu/listcategory?type={$type}",
+            'listUrl' => "/menu/categories?type={$type}",
             'placeholder' => $type === 'inventory' ? 'e.g., Vegetables, Meat' : 'e.g., Nasi Goreng, Bihun',
         ]);
     }
@@ -55,7 +55,7 @@ class CategoryController extends Controller
             'CategoryName' => $validated['category_name'],
         ]);
 
-        return redirect("/menu/listcategory?type={$type}")->with('success', 'Successfully Added');
+        return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Added');
     }
 
     public function edit(string $id)
@@ -68,7 +68,7 @@ class CategoryController extends Controller
             'categoryName' => $category->CategoryName,
             'isInventory' => $type === 'inventory',
             'heading' => $type === 'inventory' ? 'Edit Ingredient Category' : 'Edit Menu Category',
-            'listUrl' => "/menu/listcategory?type={$type}",
+            'listUrl' => "/menu/categories?type={$type}",
         ]);
     }
 
@@ -88,7 +88,7 @@ class CategoryController extends Controller
 
         $category->update(['CategoryName' => $validated['category_name']]);
 
-        return redirect("/menu/listcategory?type={$type}")->with('success', 'Successfully Edited');
+        return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Edited');
     }
 
     public function destroy(string $id)
@@ -102,7 +102,7 @@ class CategoryController extends Controller
 
         $category->delete();
 
-        return redirect("/menu/listcategory?type={$type}")->with('success', 'Successfully Deleted');
+        return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Deleted');
     }
 
     private function categoryType(string $type): string

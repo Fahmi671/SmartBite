@@ -33,7 +33,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
   Future<List<Map<String, dynamic>>> _load() async {
     final raw = await _fetchIngredients();
     _ingredients = raw.map((ing) {
-      final previousClosing = double.tryParse(ing['previousClosing']?.toString() ?? '') ?? 0.0;
+      final previousClosing = double.tryParse(ing['previousClosing']?.toString() ?? '');
       final loggedOpening = ing['openingQty'] != null ? double.tryParse(ing['openingQty'].toString()) : null;
 
       return {
@@ -41,6 +41,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
         'name': ing['IngredientName'],
         'unit': ing['UnitOfMeasure'],
         'previousClosing': previousClosing,
+        'previousClosingDate': ing['previousClosingDate'],
         'openingQty': loggedOpening,
         'closingQty': ing['closingQty'] != null ? double.tryParse(ing['closingQty'].toString()) : null,
         'restockToday': double.tryParse(ing['restockToday']?.toString() ?? '') ?? 0.0,
@@ -81,7 +82,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
           border: filled ? null : Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: filled ? AppColors.primary.withOpacity(0.25) : Colors.black.withOpacity(0.02),
+              color: filled ? AppColors.primary.withValues(alpha: 0.25) : Colors.black.withValues(alpha: 0.02),
               blurRadius: 12,
               offset: const Offset(0, 6),
             ),

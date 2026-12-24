@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 class ApiConfig {
   ApiConfig._();
 
-  // Base URL for the backend API.
-  static const String baseUrl = 'http://10.84.193.199:8000/api';
+  // Address of the PC running the backend. It changes with the network; override with
+  // flutter run --dart-define=API_HOST=http://<pc-ip>:8000
+  static const String host = String.fromEnvironment('API_HOST', defaultValue: 'http://10.255.142.199:8000');
+  static const String baseUrl = '$host/api';
 }
 
 // Thrown by ApiClient.decode/decodeList on a non-2xx backend response.
@@ -25,12 +27,15 @@ class ApiClient {
   static String? _token;
   static String? role;
   static String? userName;
+  static String? employmentType; // Full-Time or Part-Time, waiters only
 
   static String get greetingName {
     final name = userName?.trim() ?? '';
     if (name.isEmpty) return 'Staff';
     return name.replaceFirst(RegExp(r'\s+(?:bin|binti)\b.*$', caseSensitive: false), '').trim();
   }
+
+  static String? get token => _token;
 
   static void setToken(String? token) {
     _token = token;
@@ -46,6 +51,7 @@ class ApiClient {
     }
     role = null;
     userName = null;
+    employmentType = null;
     setToken(null);
   }
 
@@ -81,6 +87,8 @@ class ApiClient {
       return await request.timeout(_timeout);
     } on TimeoutException {
       throw OrderServiceException('The server took too long to respond. Please try again.', 408);
+    } on http.ClientException {
+      throw OrderServiceException("Couldn't reach the server. Check your connection and try again.", 503);
     }
   }
 
@@ -96,23 +104,11 @@ class ApiClient {
     ));
   }
 
-  static Future<http.Response> put(String path, [Map<String, dynamic>? body]) {
-    return _send(http.put(
-      Uri.parse('${ApiConfig.baseUrl}$path'),
-      headers: _headers,
-      body: body == null ? null : jsonEncode(body),
-    ));
-  }
-
   static Future<http.Response> patch(String path, [Map<String, dynamic>? body]) {
     return _send(http.patch(
       Uri.parse('${ApiConfig.baseUrl}$path'),
       headers: _headers,
       body: body == null ? null : jsonEncode(body),
     ));
-  }
-
-  static Future<http.Response> delete(String path) {
-    return _send(http.delete(Uri.parse('${ApiConfig.baseUrl}$path'), headers: _headers));
   }
 }

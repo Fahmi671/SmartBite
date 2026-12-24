@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:smartbite_waiter/screens/Order/w_menu.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
@@ -27,12 +28,20 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
       return;
     }
 
+    final table = int.tryParse(_tableController.text);
+    if (table == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Table Number must be 1 or more')),
+      );
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => MenuScreen(
           orderType: _selectedType,
-          tableNumber: _tableController.text.isEmpty ? 'N/A' : _tableController.text,
+          tableNumber: table?.toString() ?? 'N/A',
         ),
       ),
     );
@@ -121,6 +130,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
                   child: TextField(
                     controller: _tableController,
                     keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 24,

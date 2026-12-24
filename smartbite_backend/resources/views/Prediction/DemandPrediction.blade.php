@@ -179,9 +179,55 @@
             background-color: #f6f9f1;
         }
 
-        .highlight-text {
+        .data-table .number {
+            text-align: right;
+            white-space: nowrap;
+        }
+        .data-table td.highlight-text {
             color: #15803d;
             font-weight: 600;
+        }
+        .btn-apply:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+        .message {
+            padding: 60px 20px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+        .message.error {
+            color: #dc2626;
+            font-weight: 600;
+        }
+        .summary {
+            margin-bottom: 16px;
+            font-size: .9rem;
+            color: var(--text-muted);
+        }
+        .notice {
+            margin-bottom: 16px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            background: #eef3e8;
+            font-size: .85rem;
+        }
+        .tag {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: .72rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .tag-rare {
+            background: #fef9c3;
+            color: #854d0e;
+        }
+        .tag-average {
+            background: #eef3e8;
+            color: var(--green-800);
         }
     </style>
 </head>
@@ -191,11 +237,11 @@
         <a href="/dashboard" class="brand" style="font-weight:800;font-size:1.15rem;color:var(--green-800);text-decoration:none;letter-spacing:-.01em;">SmartBite</a>
         <nav class="nav-pills">
             <a href="/dashboard" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Home</a>
-            <a href="/menu/listmenuitem" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
-            <a href="/inventory/listinventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
-            <a href="/staff/listofstaffaccount" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
-            <a href="/prediction/demandprediction" class="nav-pill active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
-            <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
+            <a href="/menu/items" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
+            <a href="/inventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
+            <a href="/staff" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
+            <a href="/demand-prediction" class="nav-pill active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
+            <a href="/qr-payment" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
         @include('Auth.LogoutButton')
     </header>
@@ -204,100 +250,126 @@
         <main class="main-content" id="mainContent">
             <div class="page-head"><h1>Demand Prediction Result</h1></div>
             <div class="card">
-                <div class="header-controls">
+                <form class="header-controls" id="predictionForm">
                     <h3 style="font-size: 1.1rem; font-weight: 600;">Ingredient Purchase Recommendations</h3>
                     <div style="display: flex; gap: 12px; align-items: center;">
-                        <select class="date-filter" id="daysSelector">
-                            <option value="1">Tomorrow</option>
-                            <option value="7">Weekly (Next 7 Days)</option>
+                        <select class="date-filter" id="operations" aria-label="How many operations to predict">
+                            <option value="1">Next operation</option>
+                            <option value="7">Next 7 operations</option>
                         </select>
-                        <button class="btn-apply" onclick="showPrediction()">Apply</button>
+                        <label for="targetDate" style="font-weight: 600; font-size: 0.9rem;">From</label>
+                        <input class="date-filter" type="date" id="targetDate" required value="{{ $nextOperation }}" min="{{ $nextOperation }}" max="{{ $lastDate }}">
+                        <button class="btn-apply" id="predictButton" type="submit">Predict</button>
                     </div>
-                </div>
+                </form>
 
-                <div id="emptyState" style="text-align: center; padding: 60px 20px; color: var(--text-muted);">
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 16px; opacity: 0.5;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    <p style="font-size: 1.05rem; font-weight: 500;">No prediction generated yet.</p>
-                    <p style="font-size: 0.9rem; margin-top: 8px;">Select a date range above and click Apply to view recommendations.</p>
-                </div>
+                <div id="message" class="message" role="status">Check the date, then click Predict.</div>
 
-                <div id="errorState" style="display: none; text-align: center; padding: 60px 20px; color: #dc2626;">
-                    <p style="font-size: 1.05rem; font-weight: 600;">API Connection Failed</p>
-                    <p style="font-size: 0.9rem; margin-top: 8px; color: var(--text-muted);">Could not reach the demand prediction service. Try again shortly.</p>
-                </div>
-
-                <div id="fallbackNotice" style="display: none; margin-bottom: 16px; padding: 12px 16px; background-color: #fef9c3; color: #854d0e; border-radius: 10px; font-size: 0.85rem;">
-                    One or more ingredients had less than 7 days of stock history — a 7-day rolling average was used instead of the ML model for those.
-                </div>
-
-                <div id="predictionResult" style="display: none;">
-                <div style="border: 1px solid var(--border-light); border-radius: 12px; overflow: hidden;">
-                    <table class="data-table" style="margin-top: 0;">
-                        <thead style="background-color: #f1f5ec;">
-                        <tr>
-                            <th>Ingredient</th>
-                            <th>Unit</th>
-                            <th>Target Date</th>
-                            <th style="text-align: right;">Predicted Quantity</th>
-                            <th style="text-align: right;">Current Stock</th>
-                            <th style="text-align: right;">Recommended Purchase Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody id="predictionTableBody"></tbody>
-                </table>
-                </div>
+                <div id="predictionResult" hidden>
+                    <p id="summary" class="summary"></p>
+                    <p id="freshNotice" class="notice" hidden>This is the total for 7 operations. Buy it for items that keep well. For fresh items, use "Next operation".</p>
+                    <p id="averageNotice" class="notice" hidden>Ingredients marked "7-day average" do not have 3 months of data yet, so XGBoost is not used for them.</p>
+                    <div style="border: 1px solid var(--border-light); border-radius: 12px; overflow-x: auto;">
+                        <table class="data-table">
+                            <thead style="background-color: #f1f5ec;">
+                                <tr>
+                                    <th>Ingredient</th>
+                                    <th class="number">Predicted</th>
+                                    <th class="number">Minimum</th>
+                                    <th class="number">Current Stock</th>
+                                    <th class="number">Buy</th>
+                                </tr>
+                            </thead>
+                            <tbody id="predictionTableBody"></tbody>
+                        </table>
+                    </div>
+                    <p class="summary" style="margin: 16px 0 0;"><strong>Buy</strong> = predicted + minimum − current stock. Items in pcs are rounded up.</p>
                 </div>
             </div>
         </main>
     </div>
 
     <script>
-        async function showPrediction() {
-            const days = document.getElementById('daysSelector').value;
-            const emptyState = document.getElementById('emptyState');
-            const errorState = document.getElementById('errorState');
-            const fallbackNotice = document.getElementById('fallbackNotice');
-            const resultBox = document.getElementById('predictionResult');
-            const tbody = document.getElementById('predictionTableBody');
+        const byId = (id) => document.getElementById(id);
+        const readableDate = (date) => new Date(date + 'T00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-            emptyState.style.display = 'none';
-            errorState.style.display = 'none';
-            fallbackNotice.style.display = 'none';
-            resultBox.style.display = 'none';
-
-            const response = await fetch('{{ url('/prediction/demandprediction/generate') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                },
-                body: JSON.stringify({ days: parseInt(days, 10) }),
-            });
-
-            if (!response.ok) {
-                errorState.style.display = 'block';
-                return;
-            }
-
-            const data = await response.json();
-
-            tbody.innerHTML = data.results.map(row => `
-                <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f6f9f1'" onmouseout="this.style.backgroundColor='transparent'">
-                    <td>${row.Ingredient}</td>
-                    <td>${row.Unit}</td>
-                    <td>${row.TargetDate}</td>
-                    <td style="text-align: right; font-weight: 500;">${row.PredictedQuantity}</td>
-                    <td style="text-align: right;">${row.CurrentStock ?? 'No count (assumed 0)'}</td>
-                    <td class="${row.RecommendedPurchaseAmount > 0 ? 'highlight-text' : ''}" style="text-align: right; ${row.RecommendedPurchaseAmount > 0 ? '' : 'color: var(--text-muted);'}">${row.RecommendedPurchaseAmount > 0 ? '+' + row.RecommendedPurchaseAmount + ' ' + row.Unit : '0 ' + row.Unit}</td>
-                </tr>
-            `).join('');
-
-            if (data.usedFallback) {
-                fallbackNotice.style.display = 'block';
-            }
-            resultBox.style.display = 'block';
+        // Adds a cell using textContent, so an ingredient name can never run as HTML.
+        function addCell(row, text, className = '') {
+            const cell = row.insertCell();
+            cell.textContent = text;
+            cell.className = className;
+            return cell;
         }
+
+        function addTag(cell, text, className) {
+            const tag = document.createElement('span');
+            tag.textContent = text;
+            tag.className = 'tag ' + className;
+            cell.append(' ', tag);
+        }
+
+        function showMessage(text, isError = false) {
+            byId('message').textContent = text;
+            byId('message').classList.toggle('error', isError);
+            byId('message').hidden = false;
+            byId('predictionResult').hidden = true;
+        }
+
+        function showResults(data) {
+            const body = byId('predictionTableBody');
+            body.replaceChildren();
+            for (const item of data.results) {
+                const amount = (quantity) => quantity.toFixed(2) + ' ' + item.Unit;
+                const row = body.insertRow();
+                const name = addCell(row, item.Ingredient);
+                if (item.RarelyUsed) addTag(name, 'Rarely used', 'tag-rare');
+                if (item.UsedAverage) addTag(name, '7-day average', 'tag-average');
+                addCell(row, amount(item.PredictedQuantity), 'number');
+                addCell(row, amount(item.MinimumTrigger), 'number');
+                addCell(row, item.CurrentStock === null ? 'No count (0 assumed)' : amount(item.CurrentStock), 'number');
+                const buy = item.RecommendedPurchaseAmount;
+                addCell(row, (buy > 0 ? '+' : '') + (item.Unit === 'pcs' ? buy + ' pcs' : amount(buy)), 'number' + (buy > 0 ? ' highlight-text' : ''));
+            }
+
+            let summary = (data.operations === 1 ? 'Prediction for ' : 'Total for the next ' + data.operations + ' operations, from ') + readableDate(data.targetDate) + '. ';
+            summary += data.dataUpTo ? 'Based on data up to ' + readableDate(data.dataUpTo) + '.' : 'There are no closing counts before this date.';
+            const daysOld = (new Date(data.targetDate) - new Date(data.dataUpTo)) / 86400000;
+            if (data.dataUpTo && daysOld > 7) summary += ' This data is old. Enter new stock counts for a better result.';
+            byId('summary').textContent = summary;
+            byId('freshNotice').hidden = data.operations === 1;
+            byId('averageNotice').hidden = !data.results.some((item) => item.UsedAverage);
+            byId('message').hidden = true;
+            byId('predictionResult').hidden = false;
+        }
+
+        byId('predictionForm').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            byId('predictButton').disabled = true;
+            showMessage('Predicting…');
+            try {
+                const response = await fetch('{{ url('/demand-prediction/generate') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    },
+                    body: JSON.stringify({ target_date: byId('targetDate').value, operations: Number(byId('operations').value) }),
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showResults(data);
+                } else if (response.status === 503) {
+                    showMessage('API Connection Failed. The prediction service is not running or not ready. Try again shortly.', true);
+                } else {
+                    showMessage(data.message || 'The prediction could not be made. Try again.', true);
+                }
+            } catch {
+                showMessage('Could not reach the server. Check your connection and try again.', true);
+            } finally {
+                byId('predictButton').disabled = false;
+            }
+        });
     </script>
 </body>
 </html>

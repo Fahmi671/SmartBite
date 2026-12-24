@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Modifier;
 use App\Support\Ids;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ModifierController extends Controller
 {
@@ -22,10 +23,7 @@ class ModifierController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'modifier_name' => 'required|string|max:100',
-            'price_change' => 'required|numeric',
-        ]);
+        $validated = $this->validated($request);
 
         Modifier::create([
             'Modifier_ID' => Ids::make('modifier_id_seq', 'MOD', 3),
@@ -33,7 +31,7 @@ class ModifierController extends Controller
             'PriceChange' => $validated['price_change'],
         ]);
 
-        return redirect('/menu/listmodifiers')->with('success', 'Successfully Added');
+        return redirect('/menu/modifiers')->with('success', 'Successfully Added');
     }
 
     public function edit(string $id)
@@ -47,17 +45,14 @@ class ModifierController extends Controller
     {
         $modifier = Modifier::findOrFail($id);
 
-        $validated = $request->validate([
-            'modifier_name' => 'required|string|max:100',
-            'price_change' => 'required|numeric',
-        ]);
+        $validated = $this->validated($request, $modifier);
 
         $modifier->update([
             'ModifierName' => $validated['modifier_name'],
             'PriceChange' => $validated['price_change'],
         ]);
 
-        return redirect('/menu/listmodifiers')->with('success', 'Successfully Edited');
+        return redirect('/menu/modifiers')->with('success', 'Successfully Edited');
     }
 
     public function destroy(string $id)
@@ -72,7 +67,22 @@ class ModifierController extends Controller
 
         $modifier->delete();
 
-        return redirect('/menu/listmodifiers')->with('success', 'Successfully Deleted');
+        return redirect('/menu/modifiers')->with('success', 'Successfully Deleted');
     }
 
+    private function validated(Request $request, ?Modifier $current = null): array
+    {
+        $validated = $request->validate([
+            'modifier_name' => 'required|string|max:100',
+            'price_change' => 'required|numeric|between:-99999.99,99999.99',
+        ], ['price_change.between' => 'The price change is too high or too low.']);
+
+        $taken = Modifier::whereRaw('LOWER("ModifierName") = ?', [mb_strtolower($validated['modifier_name'])])
+            ->when($current, fn ($query) => $query->where('Modifier_ID', '!=', $current->Modifier_ID))->exists();
+        if ($taken) {
+            throw ValidationException::withMessages(['modifier_name' => 'Modifier already exists']);
+        }
+
+        return $validated;
+    }
 }

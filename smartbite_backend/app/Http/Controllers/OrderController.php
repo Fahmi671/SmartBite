@@ -8,7 +8,9 @@ use App\Models\Modifier;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
+use App\Models\Payment;
 use App\Models\PaymentItem;
+use App\Models\PrintJob;
 use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -54,7 +56,7 @@ class OrderController extends Controller
     {
         $validated = $request->validate([
             'order_type' => 'required|in:Dine-in,Takeaway',
-            'table_number' => 'nullable|integer',
+            'table_number' => 'required_if:order_type,Dine-in|nullable|integer|between:1,999',
             'special_remark' => 'nullable|string|max:255',
             'items' => 'required|array|min:1',
             'items.*.menu_item_id' => 'required|string',
@@ -75,6 +77,10 @@ class OrderController extends Controller
             throw ValidationException::withMessages([
                 'items' => 'Unknown menu item(s): '.implode(', ', $missing).'.',
             ]);
+        }
+
+        foreach ($menuItems as $menuItem) {
+            $this->assertAvailable($menuItem);
         }
 
         $modifierIds = array_values(array_unique(array_merge([], ...array_map(
@@ -107,184 +113,247 @@ class OrderController extends Controller
             }
         }
 
-        $now = now();
-        $orderId = Ids::make('order_id_seq', 'ORD', 5);
+        // All or nothing, so a failure can't leave an empty order behind.
+        return DB::transaction(function () use ($validated, $items, $menuItems, $modifiers) {
+            $now = now();
+            $orderId = Ids::make('order_id_seq', 'ORD', 5);
 
-        $order = Order::create([
-            'Order_ID' => $orderId,
-            'Waiter_User_ID' => Auth::id(),
-            'OrderType' => $validated['order_type'],
-            'TableNumber' => $validated['table_number'] ?? null,
-            'OrderStatus' => 'Open',
-            'TotalAmount' => 0,
-            'SpecialRemark' => $validated['special_remark'] ?? null,
-            'OrderDate' => $now->toDateString(),
-            'OrderTime' => $now->toTimeString(),
-        ]);
+            $order = Order::create([
+                'Order_ID' => $orderId,
+                'Waiter_User_ID' => Auth::id(),
+                'OrderType' => $validated['order_type'],
+                'TableNumber' => $validated['table_number'] ?? null,
+                'OrderStatus' => 'Open',
+                'TotalAmount' => 0,
+                'SpecialRemark' => $validated['special_remark'] ?? null,
+                'OrderDate' => $now->toDateString(),
+                'OrderTime' => $now->toTimeString(),
+            ]);
 
-        $modifierRowCount = array_sum(array_map(
-            fn ($item) => count($item['modifier_ids'] ?? []),
-            $items
-        ));
-        $orderItemIds = Ids::makeMany('order_item_id_seq', 'OIT', 5, count($items));
-        $orderItemModifierIds = $modifierRowCount
-            ? Ids::makeMany('order_item_modifier_id_seq', 'OIM', 5, $modifierRowCount)
-            : [];
+            $modifierRowCount = array_sum(array_map(
+                fn ($item) => count($item['modifier_ids'] ?? []),
+                $items
+            ));
+            $orderItemIds = Ids::makeMany('order_item_id_seq', 'OIT', 5, count($items));
+            $orderItemModifierIds = $modifierRowCount
+                ? Ids::makeMany('order_item_modifier_id_seq', 'OIM', 5, $modifierRowCount)
+                : [];
 
-        $itemRows = [];
-        $modifierRows = [];
-        $responseItems = [];
-        $total = 0.0;
-        $modifierCursor = 0;
+            $itemRows = [];
+            $modifierRows = [];
+            $responseItems = [];
+            $total = 0.0;
+            $modifierCursor = 0;
 
-        foreach ($items as $index => $item) {
-            $menuItem = $menuItems[$item['menu_item_id']];
-            $orderItemId = $orderItemIds[$index];
-            $unitPrice = (float) $menuItem->Price;
-            $responseModifiers = [];
+            foreach ($items as $index => $item) {
+                $menuItem = $menuItems[$item['menu_item_id']];
+                $orderItemId = $orderItemIds[$index];
+                $unitPrice = (float) $menuItem->Price;
+                $responseModifiers = [];
 
-            foreach ($item['modifier_ids'] ?? [] as $modifierId) {
-                $modifier = $modifiers[$modifierId];
-                $unitPrice += (float) $modifier->PriceChange;
+                foreach ($item['modifier_ids'] ?? [] as $modifierId) {
+                    $modifier = $modifiers[$modifierId];
+                    $unitPrice += (float) $modifier->PriceChange;
 
-                $modifierRows[] = [
-                    'OrderItemModifier_ID' => $orderItemModifierIds[$modifierCursor++],
+                    $modifierRows[] = [
+                        'OrderItemModifier_ID' => $orderItemModifierIds[$modifierCursor++],
+                        'OrderItem_ID' => $orderItemId,
+                        'Modifier_ID' => $modifierId,
+                        'PriceDifference' => $modifier->PriceChange,
+                    ];
+                    $responseModifiers[] = [
+                        'Modifier_ID' => $modifierId,
+                        'ModifierName' => $modifier->ModifierName,
+                        'PriceDifference' => number_format((float) $modifier->PriceChange, 2, '.', ''),
+                    ];
+                }
+
+                // Floor at 0 so discount modifiers can't push the total negative.
+                $subtotal = round(max($unitPrice, 0) * $item['quantity'], 2);
+                $total += $subtotal;
+
+                $itemRows[] = [
                     'OrderItem_ID' => $orderItemId,
-                    'Modifier_ID' => $modifierId,
-                    'PriceDifference' => $modifier->PriceChange,
+                    'Order_ID' => $orderId,
+                    'MenuItem_ID' => $item['menu_item_id'],
+                    'Quantity' => $item['quantity'],
+                    'Subtotal' => $subtotal,
+                    'Remark' => $item['remark'] ?? null,
                 ];
-                $responseModifiers[] = [
-                    'Modifier_ID' => $modifierId,
-                    'ModifierName' => $modifier->ModifierName,
-                    'PriceDifference' => number_format((float) $modifier->PriceChange, 2, '.', ''),
+                $responseItems[] = [
+                    'OrderItem_ID' => $orderItemId,
+                    'MenuItem_ID' => $item['menu_item_id'],
+                    'ItemName' => $menuItem->ItemName,
+                    'Quantity' => $item['quantity'],
+                    'Subtotal' => number_format($subtotal, 2, '.', ''),
+                    'Modifiers' => $responseModifiers,
                 ];
             }
 
-            // Floor at 0 so discount modifiers can't push the total negative.
-            $subtotal = round(max($unitPrice, 0) * $item['quantity'], 2);
-            $total += $subtotal;
+            DB::table('OrderItem')->insert($itemRows);
 
-            $itemRows[] = [
-                'OrderItem_ID' => $orderItemId,
-                'Order_ID' => $orderId,
-                'MenuItem_ID' => $item['menu_item_id'],
-                'Quantity' => $item['quantity'],
-                'Subtotal' => $subtotal,
-                'Remark' => $item['remark'] ?? null,
-            ];
-            $responseItems[] = [
-                'OrderItem_ID' => $orderItemId,
-                'MenuItem_ID' => $item['menu_item_id'],
-                'ItemName' => $menuItem->ItemName,
-                'Quantity' => $item['quantity'],
-                'Subtotal' => number_format($subtotal, 2, '.', ''),
-                'Modifiers' => $responseModifiers,
-            ];
-        }
+            if ($modifierRows) {
+                DB::table('OrderItemModifier')->insert($modifierRows);
+            }
 
-        DB::table('OrderItem')->insert($itemRows);
+            $order->update(['TotalAmount' => round($total, 2)]);
 
-        if ($modifierRows) {
-            DB::table('OrderItemModifier')->insert($modifierRows);
-        }
-
-        $order->update(['TotalAmount' => round($total, 2)]);
-
-        return response()->json([
-            ...$order->toArray(),
-            'Items' => $responseItems,
-        ], 201);
-    }
-
-    /**
-     * A1: add a new item to an existing Open order (the "add-on" side).
-     */
-    public function addItem(Request $request, string $id)
-    {
-        return DB::transaction(function () use ($request, $id) {
-        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->lockForUpdate()->firstOrFail();
-        $this->assertOpen($order);
-
-        $validated = $request->validate([
-            'menu_item_id' => 'required|exists:MenuItem,MenuItem_ID',
-            'quantity' => 'required|integer|min:1',
-            'modifier_ids' => 'array',
-            'modifier_ids.*' => 'exists:Modifier,Modifier_ID',
-            'remark' => 'nullable|string|max:255',
-        ]);
-
-        $orderItem = $this->createOrderItem($id, $validated);
-        $this->recalculateTotal($id);
-
-        return response()->json($this->orderItemWithModifiers($orderItem->fresh()), 201);
+            return response()->json([
+                ...$order->toArray(),
+                'Items' => $responseItems,
+            ], 201);
         });
     }
 
     /**
-     * A1: edit an existing item's quantity/modifiers on an Open order.
+     * A1: save every change the waiter made to an Open order, together with one kitchen ticket.
+     * All or nothing: if any change or the ticket fails, the order stays as it was.
      */
-    public function updateItem(Request $request, string $id, string $itemId)
+    public function saveChanges(Request $request, string $id)
     {
-        return DB::transaction(function () use ($request, $id, $itemId) {
-        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->lockForUpdate()->firstOrFail();
-        $orderItem = OrderItem::where('Order_ID', $id)->where('OrderItem_ID', $itemId)->firstOrFail();
-        $this->assertOpen($order);
-        $this->assertPaymentsAreItemized($order->Order_ID);
-        $this->assertUnpaidItem($orderItem);
-
         $validated = $request->validate([
-            'quantity' => 'required|integer|min:1',
-            'modifier_ids' => 'array',
-            'modifier_ids.*' => 'exists:Modifier,Modifier_ID',
-            'remark' => 'nullable|string|max:255',
+            'add' => 'array',
+            'add.*.menu_item_id' => 'required|exists:MenuItem,MenuItem_ID',
+            'add.*.quantity' => 'required|integer|min:1',
+            'add.*.modifier_ids' => 'array',
+            'add.*.modifier_ids.*' => 'exists:Modifier,Modifier_ID',
+            'add.*.remark' => 'nullable|string|max:255',
+            'update' => 'array',
+            'update.*.order_item_id' => 'required|string|distinct',
+            'update.*.quantity' => 'required|integer|min:1',
+            'update.*.modifier_ids' => 'array',
+            'update.*.modifier_ids.*' => 'exists:Modifier,Modifier_ID',
+            'update.*.remark' => 'nullable|string|max:255',
+            'remove' => 'array',
+            'remove.*' => 'string|distinct',
         ]);
-
-        $menuItem = MenuItem::findOrFail($orderItem->MenuItem_ID);
-        OrderItemModifier::where('OrderItem_ID', $itemId)->delete();
-        $subtotal = $this->assignModifiers($itemId, $menuItem, $validated['quantity'], $validated['modifier_ids'] ?? []);
-        $orderItem->update([
-            'Quantity' => $validated['quantity'],
-            'Subtotal' => $subtotal,
-            'Remark' => $validated['remark'] ?? $orderItem->Remark,
-        ]);
-
-        $this->recalculateTotal($id);
-
-        return response()->json($this->orderItemWithModifiers($orderItem->fresh()));
-        });
-    }
-
-    /**
-     * A1: remove an item from an Open order.
-     */
-    public function removeItem(string $id, string $itemId)
-    {
-        return DB::transaction(function () use ($id, $itemId) {
-        $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->lockForUpdate()->firstOrFail();
-        $orderItem = OrderItem::where('Order_ID', $id)->where('OrderItem_ID', $itemId)->firstOrFail();
-        $this->assertOpen($order);
-        $this->assertPaymentsAreItemized($order->Order_ID);
-        $this->assertUnpaidItem($orderItem);
-
-        OrderItemModifier::where('OrderItem_ID', $itemId)->delete();
-        $orderItem->delete();
-
-        $this->recalculateTotal($id);
-
-        // No items left — close out the order.
-        if (! OrderItem::where('Order_ID', $id)->exists()) {
-            $order->update(['OrderStatus' => 'Paid']);
+        $add = $validated['add'] ?? [];
+        $update = $validated['update'] ?? [];
+        $remove = $validated['remove'] ?? [];
+        if (! $add && ! $update && ! $remove) {
+            throw ValidationException::withMessages(['items' => 'There are no changes to save.']);
         }
 
-        return response()->json(['message' => 'Item removed.']);
+        return DB::transaction(function () use ($id, $add, $update, $remove) {
+            $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->lockForUpdate()->firstOrFail();
+            $this->assertOpen($order);
+            if ($update || $remove) {
+                $this->assertPaymentsAreItemized($id);
+            }
+
+            $added = $corrected = [];
+            foreach ($add as $item) {
+                $added[] = $this->ticketLine($this->createOrderItem($id, $item), 'ADD-ON');
+            }
+            foreach ($update as $change) {
+                $orderItem = $this->unpaidItem($id, $change['order_item_id']);
+                $this->changeOrderItem($orderItem, $change);
+                $corrected[] = $this->ticketLine($orderItem->fresh(), 'UPDATE');
+            }
+            foreach ($remove as $itemId) {
+                $orderItem = $this->unpaidItem($id, $itemId);
+                $corrected[] = $this->ticketLine($orderItem, 'CANCEL');
+                $this->deleteOrderItem($orderItem);
+            }
+            $this->recalculateTotal($id);
+            $this->closeIfSettled($order);
+
+            [$jobType, $title] = match (true) {
+                $order->OrderStatus === 'Cancelled' => ['Correction', 'ORDER CANCELLED'],
+                $added && $corrected => ['Update', 'ORDER UPDATE'],
+                (bool) $added => ['Add-On', 'ADD-ON TICKET'],
+                default => ['Correction', 'CORRECTION SLIP'],
+            };
+            $ticket = [
+                'Title' => $title,
+                'Subtitle' => "Order $id\n{$order->OrderType}".($order->OrderType === 'Dine-in' ? "\nTable ".($order->TableNumber ?? 'N/A') : ''),
+                'Items' => [...$added, ...$corrected],
+            ];
+            PrintJob::create([
+                'Print_ID' => Ids::make('print_job_id_seq', 'PRN', 5),
+                'Order_ID' => $id,
+                'JobType' => $jobType,
+                'Title' => $ticket['Title'],
+                'Subtitle' => $ticket['Subtitle'],
+                'ItemsJson' => json_encode($ticket['Items']),
+                'Printed' => false,
+                'CreatedAt' => now(),
+            ]);
+
+            return response()->json(['OrderStatus' => $order->OrderStatus, 'Ticket' => $ticket]);
         });
     }
 
     private function assertOpen(Order $order): void
     {
         if ($order->OrderStatus !== 'Open') {
-            abort(409, 'This order has already been paid.');
+            abort(409, $order->OrderStatus === 'Cancelled' ? 'This order has been cancelled.' : 'This order has already been paid.');
         }
+    }
+
+    private function assertAvailable(MenuItem $menuItem): void
+    {
+        if (! $menuItem->IsAvailable) {
+            abort(422, "{$menuItem->ItemName} is no longer available. Remove it to continue.");
+        }
+    }
+
+    private function unpaidItem(string $orderId, string $itemId): OrderItem
+    {
+        $orderItem = OrderItem::where('Order_ID', $orderId)->where('OrderItem_ID', $itemId)->firstOrFail();
+        $this->assertUnpaidItem($orderItem);
+
+        return $orderItem;
+    }
+
+    private function changeOrderItem(OrderItem $orderItem, array $change): void
+    {
+        $menuItem = MenuItem::findOrFail($orderItem->MenuItem_ID);
+        // What was already ordered may stay, but no more of it.
+        if ($change['quantity'] > $orderItem->Quantity) {
+            $this->assertAvailable($menuItem);
+        }
+
+        OrderItemModifier::where('OrderItem_ID', $orderItem->OrderItem_ID)->delete();
+        $orderItem->update([
+            'Quantity' => $change['quantity'],
+            'Subtotal' => $this->assignModifiers($orderItem->OrderItem_ID, $menuItem, $change['quantity'], $change['modifier_ids'] ?? []),
+            // A blank remark clears it; leaving the field out keeps it.
+            'Remark' => array_key_exists('remark', $change) ? $change['remark'] : $orderItem->Remark,
+        ]);
+    }
+
+    private function deleteOrderItem(OrderItem $orderItem): void
+    {
+        OrderItemModifier::where('OrderItem_ID', $orderItem->OrderItem_ID)->delete();
+        $orderItem->delete();
+    }
+
+    // No items left = cancelled. Something was paid and nothing is left to pay = paid.
+    private function closeIfSettled(Order $order): void
+    {
+        $order->refresh();
+        $paid = (float) Payment::where('Order_ID', $order->Order_ID)->sum('AmountPaid');
+
+        if (! OrderItem::where('Order_ID', $order->Order_ID)->exists()) {
+            $order->update(['OrderStatus' => 'Cancelled']);
+        } elseif ($paid > 0 && round((float) $order->TotalAmount - $paid, 2) <= 0) {
+            $order->update(['OrderStatus' => 'Paid']);
+        }
+    }
+
+    private function ticketLine(OrderItem $orderItem, string $label): array
+    {
+        $item = $this->orderItemWithModifiers($orderItem);
+
+        return [
+            'name' => $item['ItemName'],
+            'category' => $item['Category'],
+            'quantity' => $item['Quantity'],
+            'modifiers' => $item['Modifiers']->pluck('ModifierName')->all(),
+            'remark' => $item['Remark'],
+            'label' => $label,
+        ];
     }
 
     private function assertUnpaidItem(OrderItem $item): void
@@ -338,6 +407,7 @@ class OrderController extends Controller
     {
         $orderItemId = Ids::make('order_item_id_seq', 'OIT', 5);
         $menuItem = MenuItem::findOrFail($item['menu_item_id']);
+        $this->assertAvailable($menuItem);
 
         $orderItem = OrderItem::create([
             'OrderItem_ID' => $orderItemId,

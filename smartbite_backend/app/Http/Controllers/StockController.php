@@ -16,31 +16,38 @@ class StockController extends Controller
     // Returns per-ingredient stock data for the Kitchen Staff stock hub.
     public function index()
     {
-        $today = now()->toDateString();
-        $yesterday = now()->subDay()->toDateString();
+        $today = IngredientStock::workingDay()->toDateString();
 
-        $logsByIngredient = StockHistoryLog::whereIn('LogDate', [$today, $yesterday])
+        $logsByIngredient = StockHistoryLog::where(IngredientStock::workDate(), $today)
             ->get()
             ->groupBy('Ingredient_ID');
+
+        // The last closing before today, even after days off or a missed closing.
+        $lastClosings = StockHistoryLog::selectRaw('DISTINCT ON ("Ingredient_ID") "Ingredient_ID", "Quantity", '.IngredientStock::WORK_DATE.' AS work_date')
+            ->where('LogType', 'Closing')->where(IngredientStock::workDate(), '<', $today)
+            ->orderBy('Ingredient_ID')->orderByDesc(IngredientStock::workDate())
+            ->orderByDesc('LogDate')->orderByDesc('LogTime')
+            ->get()->keyBy('Ingredient_ID');
 
         $wasteByIngredient = WasteLog::where('LogDate', $today)
             ->get()
             ->groupBy('Ingredient_ID')
             ->map(fn ($logs) => (float) $logs->sum('QuantityWaste'));
 
-        $ingredients = Ingredient::orderBy('IngredientName')->get()->map(function ($ingredient) use ($today, $yesterday, $logsByIngredient, $wasteByIngredient) {
+        $ingredients = Ingredient::orderBy('Category_ID')->orderBy('Ingredient_ID')->get()->map(function ($ingredient) use ($logsByIngredient, $lastClosings, $wasteByIngredient) {
             $logs = $logsByIngredient->get($ingredient->Ingredient_ID, collect());
-            $logDate = fn ($l) => $l->LogDate->toDateString();
+            $lastClosing = $lastClosings->get($ingredient->Ingredient_ID);
 
             return [
                 'Ingredient_ID' => $ingredient->Ingredient_ID,
                 'IngredientName' => $ingredient->IngredientName,
                 'UnitOfMeasure' => $ingredient->UnitOfMeasure,
                 'MinimumTrigger' => $ingredient->MinimumTrigger,
-                'previousClosing' => $logs->first(fn ($l) => $l->LogType === 'Closing' && $logDate($l) === $yesterday)?->Quantity,
-                'openingQty' => $logs->first(fn ($l) => $l->LogType === 'Opening' && $logDate($l) === $today)?->Quantity,
-                'closingQty' => $logs->first(fn ($l) => $l->LogType === 'Closing' && $logDate($l) === $today)?->Quantity,
-                'restockToday' => (float) $logs->filter(fn ($l) => $l->LogType === 'Restock' && $logDate($l) === $today)->sum('Quantity'),
+                'previousClosing' => $lastClosing?->Quantity,
+                'previousClosingDate' => $lastClosing?->work_date,
+                'openingQty' => $logs->firstWhere('LogType', 'Opening')?->Quantity,
+                'closingQty' => $logs->firstWhere('LogType', 'Closing')?->Quantity,
+                'restockToday' => (float) $logs->where('LogType', 'Restock')->sum('Quantity'),
                 'wasteToday' => (float) ($wasteByIngredient->get($ingredient->Ingredient_ID) ?? 0),
             ];
         });
@@ -54,14 +61,14 @@ class StockController extends Controller
         $validated = $request->validate([
             'entries' => 'required|array|min:1',
             'entries.*.ingredient_id' => 'required|string|distinct',
-            'entries.*.quantity' => 'required|numeric|min:0',
-        ]);
+            'entries.*.quantity' => 'required|numeric|min:0|max:999999.99',
+        ], ['entries.*.quantity.max' => 'A stock quantity is too high.']);
 
         $entries = $validated['entries'];
         $ids = array_column($entries, 'ingredient_id');
         $this->assertIngredientsExist($ids);
 
-        $today = now()->toDateString();
+        $today = IngredientStock::workingDay()->toDateString();
         $now = now();
 
         // Replace today's Opening rows in one delete + one bulk insert. The old
@@ -69,7 +76,7 @@ class StockController extends Controller
         IngredientStock::recordChange($ids, $today, function () use ($ids, $entries, $today, $now) {
             StockHistoryLog::whereIn('Ingredient_ID', $ids)
                 ->where('LogType', 'Opening')
-                ->where('LogDate', $today)
+                ->where(IngredientStock::workDate(), $today)
                 ->delete();
 
             $logIds = Ids::makeMany('stock_log_id_seq', 'SLG', 5, count($entries));
@@ -77,7 +84,7 @@ class StockController extends Controller
             DB::table('StockHistoryLog')->insert(array_map(fn ($entry, $logId) => [
                 'StockLog_ID' => $logId,
                 'Ingredient_ID' => $entry['ingredient_id'],
-                'LogDate' => $today,
+                'LogDate' => $now->toDateString(),
                 'LogTime' => $now->toTimeString(),
                 'LogType' => 'Opening',
                 'Quantity' => $entry['quantity'],
@@ -92,8 +99,8 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
-            'quantity' => 'required|numeric|min:0.01',
-        ]);
+            'quantity' => 'required|numeric|min:0.01|max:999999.99',
+        ], ['quantity.max' => 'The quantity is too high.']);
 
         $this->createLog($validated['ingredient_id'], 'Restock', $validated['quantity']);
 
@@ -113,7 +120,7 @@ class StockController extends Controller
         $ids = array_values(array_unique(array_column($entries, 'ingredient_id')));
         $this->assertIngredientsExist($ids);
 
-        $today = now()->toDateString();
+        $today = IngredientStock::workingDay()->toDateString();
 
         return IngredientStock::recordChange($ids, $today, function () use ($entries, $ids, $today) {
             // One query for every Opening/Restock row and one for every Waste row,
@@ -121,7 +128,7 @@ class StockController extends Controller
             $opening = [];
             $restock = [];
             $logs = StockHistoryLog::whereIn('Ingredient_ID', $ids)
-                ->where('LogDate', $today)
+                ->where(IngredientStock::workDate(), $today)
                 ->get(['Ingredient_ID', 'LogType', 'Quantity']);
 
             foreach ($logs as $log) {
@@ -172,7 +179,7 @@ class StockController extends Controller
                 $rows[] = [
                     'StockLog_ID' => null,
                     'Ingredient_ID' => $ingredientId,
-                    'LogDate' => $today,
+                    'LogDate' => $now->toDateString(),
                     'LogTime' => $now->toTimeString(),
                     'LogType' => 'Closing',
                     'Quantity' => $closing,
@@ -181,7 +188,7 @@ class StockController extends Controller
 
             StockHistoryLog::whereIn('Ingredient_ID', $ids)
                 ->where('LogType', 'Closing')
-                ->where('LogDate', $today)
+                ->where(IngredientStock::workDate(), $today)
                 ->delete();
 
             $logIds = Ids::makeMany('stock_log_id_seq', 'SLG', 5, count($rows));
@@ -199,7 +206,7 @@ class StockController extends Controller
     {
         $today = now();
 
-        IngredientStock::recordChange([$ingredientId], $today->toDateString(), function () use ($ingredientId, $logType, $quantity, $today) {
+        IngredientStock::recordChange([$ingredientId], IngredientStock::workingDay()->toDateString(), function () use ($ingredientId, $logType, $quantity, $today) {
             StockHistoryLog::create([
                 'StockLog_ID' => Ids::make('stock_log_id_seq', 'SLG', 5),
                 'Ingredient_ID' => $ingredientId,

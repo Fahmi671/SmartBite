@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Homepage/w_homepage.dart';
 import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
+import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
@@ -35,6 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     ApiClient.role = body['role'] as String;
+    ApiClient.employmentType = body['employment_type'] as String?;
     ApiClient.userName = (body['user'] as Map<String, dynamic>?)?['User_FullName'] as String?;
     ApiClient.setToken(body['token'] as String);
     return null; // no error
@@ -64,6 +66,9 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         return;
       }
+
+      if (expectedRole == 'KitchenStaff') await KitchenSession.save();
+      if (!mounted) return;
 
       Navigator.pushReplacement(
         context,
@@ -102,14 +107,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'SmartBite',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                          letterSpacing: -0.5,
-                        ),
+                      Image.asset(
+                        'assets/smartbite_logo.png',
+                        width: 260,
+                        semanticLabel: 'SmartBite POS System',
                       ),
                       const SizedBox(height: 32),
                       SegmentedButton<String>(

@@ -22,7 +22,7 @@ class WasteController extends Controller
             'reason' => 'required|in:'.implode(',', self::REASONS),
         ]);
 
-        $date = today()->toDateString();
+        $date = IngredientStock::workingDay()->toDateString();
         $wasteLog = IngredientStock::recordChange(
             [$validated['ingredient_id']], $date,
             function () use ($validated, $date) {

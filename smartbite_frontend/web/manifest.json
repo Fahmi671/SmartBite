@@ -1,6 +1,6 @@
 {
-    "name": "smartbite_waiter",
-    "short_name": "smartbite_waiter",
+    "name": "SmartBite",
+    "short_name": "SmartBite",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

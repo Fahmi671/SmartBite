@@ -199,11 +199,11 @@
         <a href="/dashboard" class="brand" style="font-weight:800;font-size:1.15rem;color:var(--green-800);text-decoration:none;letter-spacing:-.01em;">SmartBite</a>
         <nav class="nav-pills">
             <a href="/dashboard" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Home</a>
-            <a href="/menu/listmenuitem" class="nav-pill active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
-            <a href="/inventory/listinventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
-            <a href="/staff/listofstaffaccount" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
-            <a href="/prediction/demandprediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
-            <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
+            <a href="/menu/items" class="nav-pill active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
+            <a href="/inventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
+            <a href="/staff" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
+            <a href="/demand-prediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
+            <a href="/qr-payment" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
         @include('Auth.LogoutButton')
     </header>
@@ -227,9 +227,9 @@
 
                 <div class="menu-controls">
                     <div style="display: flex; gap: 12px;">
-                        <button class="add-item-btn" onclick="window.location.href='/menu/additem'">Add Item</button>
-                        <button class="add-item-btn" style="background-color: var(--white); color: var(--text-main); border: 1px solid var(--border-light);" onclick="window.location.href='/menu/listmodifiers'">Manage Modifiers</button>
-                        <button class="add-item-btn" style="background-color: var(--white); color: var(--text-main); border: 1px solid var(--border-light);" onclick="window.location.href='/menu/listcategory?type=menu'">Manage Category</button>
+                        <button class="add-item-btn" onclick="window.location.href='/menu/items/add'">Add Item</button>
+                        <button class="add-item-btn" style="background-color: var(--white); color: var(--text-main); border: 1px solid var(--border-light);" onclick="window.location.href='/menu/modifiers'">Manage Modifiers</button>
+                        <button class="add-item-btn" style="background-color: var(--white); color: var(--text-main); border: 1px solid var(--border-light);" onclick="window.location.href='/menu/categories?type=menu'">Manage Category</button>
                     </div>
                 </div>
 
@@ -247,7 +247,7 @@
                     <tbody>
                         @foreach ($menuItems as $item)
                         <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f6f9f1'" onmouseout="this.style.backgroundColor='transparent'">
-                            <td><a href="/menu/viewmenuitem/{{ $item->MenuItem_ID }}" style="color: #15803d; text-decoration: none; font-weight: 600;">{{ $item->ItemName }}</a></td>
+                            <td><a href="/menu/items/{{ $item->MenuItem_ID }}" style="color: #15803d; text-decoration: none; font-weight: 600;">{{ $item->ItemName }}</a></td>
                             <td>{{ $item->category->CategoryName ?? '' }}</td>
                             <td style="text-align: right; font-weight: 500;">RM{{ number_format($item->Price, 2) }}</td>
                             <td class="text-center"><input type="checkbox" class="availability-checkbox" @checked($item->IsAvailable) disabled title="Set from Edit Item"></td>

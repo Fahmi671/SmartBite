@@ -33,7 +33,8 @@ class ApiAuthController extends Controller
         return response()->json([
             'token' => $token,
             'role' => $user->User_Role,
-            'user' => $user,
+            'employment_type' => $user->waiter?->EmploymentType,
+            'user' => $user->withoutRelations(),
         ]);
     }
 

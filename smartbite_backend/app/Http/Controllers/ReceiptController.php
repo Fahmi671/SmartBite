@@ -6,7 +6,6 @@ use App\Mail\ReceiptMail;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -29,14 +28,6 @@ class ReceiptController extends Controller
             'payment' => $payment,
             'itemizedPayment' => $itemizedPayment,
         ]);
-    }
-
-    public function pdf(Request $request, string $orderId)
-    {
-        [$order, $items, $payment, $itemizedPayment] = $this->receiptData($orderId, $request->query('payment_id'));
-        $pdf = Pdf::loadView('receipts.order', compact('order', 'items', 'payment', 'itemizedPayment'));
-
-        return $pdf->stream("receipt-{$orderId}.pdf");
     }
 
     // Emails the receipt to the given address.

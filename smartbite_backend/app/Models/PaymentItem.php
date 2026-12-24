@@ -8,9 +8,7 @@ class PaymentItem extends Model
 {
     protected $table = 'PaymentItem';
 
-    protected $primaryKey = null;
-
-    public $incrementing = false;
+    protected $primaryKey = 'PaymentItem_ID';
 
     public $timestamps = false;
 

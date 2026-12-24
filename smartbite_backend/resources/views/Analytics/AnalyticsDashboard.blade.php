@@ -289,11 +289,11 @@
         <a href="/dashboard" class="brand" style="font-weight:800;font-size:1.15rem;color:var(--green-800);text-decoration:none;letter-spacing:-.01em;">SmartBite</a>
         <nav class="nav-pills">
             <a href="/dashboard" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Home</a>
-            <a href="/menu/listmenuitem" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
-            <a href="/inventory/listinventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
-            <a href="/staff/listofstaffaccount" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
-            <a href="/prediction/demandprediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
-            <a href="/qrimage" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
+            <a href="/menu/items" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>Menu</a>
+            <a href="/inventory" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>Inventory</a>
+            <a href="/staff" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>Staff</a>
+            <a href="/demand-prediction" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Prediction</a>
+            <a href="/qr-payment" class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="21" y2="21"></line></svg>QR Code</a>
         </nav>
         @include('Auth.LogoutButton')
     </header>
@@ -329,9 +329,9 @@
             <div id="dateRangeSelector" style="display:none; flex-wrap:wrap; align-items:center; gap:8px;">
                 <select id="salesShortcut" class="filter-select" aria-label="Sales date shortcut">
                     <option value="">Custom dates</option>
-                    <option data-start="{{ today()->toDateString() }}" data-end="{{ today()->toDateString() }}">Today</option>
-                    <option data-start="{{ today()->startOfWeek(1)->toDateString() }}" data-end="{{ today()->endOfWeek(0)->toDateString() }}">This week</option>
-                    <option data-start="{{ today()->startOfMonth()->toDateString() }}" data-end="{{ today()->endOfMonth()->toDateString() }}">This month</option>
+                    <option data-start="{{ \App\Support\WorkingDay::today()->toDateString() }}" data-end="{{ \App\Support\WorkingDay::today()->toDateString() }}">Today</option>
+                    <option data-start="{{ \App\Support\WorkingDay::today()->startOfWeek(1)->toDateString() }}" data-end="{{ \App\Support\WorkingDay::today()->endOfWeek(0)->toDateString() }}">This week</option>
+                    <option data-start="{{ \App\Support\WorkingDay::today()->startOfMonth()->toDateString() }}" data-end="{{ \App\Support\WorkingDay::today()->endOfMonth()->toDateString() }}">This month</option>
                 </select>
                 <input type="date" class="filter-select" id="rangeStart" style="min-width:auto; padding:9px;">
                 <span style="color:var(--muted); font-size:.9rem;">to</span>
@@ -521,7 +521,7 @@
                                         <td>{{ $order['waiterName'] }}</td>
                                         <td>{{ $order['itemsSummary'] }}</td>
                                         <td>RM{{ number_format($order['total'], 2) }}</td>
-                                        <td><span style="background:{{ $order['status'] === 'Paid' ? '#dcfce7' : '#fef9c3' }}; color:{{ $order['status'] === 'Paid' ? '#166534' : '#854d0e' }}; padding:4px 8px; border-radius:999px; font-size:.75rem; font-weight:600;">{{ $order['status'] }}</span></td>
+                                        <td><span style="background:{{ ['Paid' => '#dcfce7', 'Cancelled' => '#fee2e2'][$order['status']] ?? '#fef9c3' }}; color:{{ ['Paid' => '#166534', 'Cancelled' => '#dc2626'][$order['status']] ?? '#854d0e' }}; padding:4px 8px; border-radius:999px; font-size:.75rem; font-weight:600;">{{ $order['status'] }}</span></td>
                                         <td>
                                             @if (count($order['payments']) === 0)
                                                 <span style="color:var(--muted); font-size:.85rem;">No payment</span>
@@ -561,13 +561,10 @@
                 <div style="font-size:0.875rem; color:#4b5563; margin-bottom:24px; padding-bottom:16px; border-bottom:1px dashed #d1d5db;">
                     Payment Method: <strong id="receiptMethod" style="color:#1f2937;">Cash</strong>
                 </div>
-                <h3 style="font-size:.875rem;">Items on the order</h3>
+                <h3 style="font-size:.875rem;" id="receiptItemsTitle">Items paid</h3>
                 <div style="margin-bottom:24px;" id="receiptItems"></div>
                 <div style="border-top:1px solid #d1d5db; padding-top:16px; display:flex; flex-direction:column; gap:8px; font-size:0.875rem; color:#4b5563;">
                     <div style="display:flex; justify-content:space-between; font-size:1.125rem; font-weight:700; color:#1f2937;"><span>Amount paid</span><span id="receiptTotal">RM0.00</span></div>
-                </div>
-                <div style="margin-top:32px; text-align:center; font-size:0.75rem; color:#9ca3af; text-transform:uppercase; letter-spacing:0.05em;">
-                    Thank you for dining with SmartBite
                 </div>
             </div>
         </div>
@@ -593,7 +590,7 @@
         function showReceiptEntry(orderId, waiter, status, payments) {
             if (payments.length === 1) {
                 const p = payments[0];
-                showReceipt(orderId, p.dateTime, waiter, status, p.items, p.amount, p.method);
+                showReceipt(orderId, p.dateTime, waiter, status, p.items, p.amount, p.method, p.itemized);
             } else {
                 showPaymentHistory(orderId, waiter, status, payments);
             }
@@ -632,14 +629,14 @@
             const p = currentHistoryPayments[index];
             document.getElementById('paymentHistoryModal').style.display = 'none';
             openedFromHistory = true;
-            showReceipt(currentHistoryMeta.orderId, p.dateTime, currentHistoryMeta.waiter, currentHistoryMeta.status, p.items, p.amount, p.method);
+            showReceipt(currentHistoryMeta.orderId, p.dateTime, currentHistoryMeta.waiter, currentHistoryMeta.status, p.items, p.amount, p.method, p.itemized);
         }
 
         function closePaymentHistory() {
             document.getElementById('paymentHistoryModal').style.display = 'none';
         }
 
-        function showReceipt(orderId, dateTime, waiter, status, items, total, method) {
+        function showReceipt(orderId, dateTime, waiter, status, items, total, method, itemized) {
             document.getElementById('receiptModal').style.display = 'flex';
             document.getElementById('receiptOrderId').textContent = orderId;
             document.getElementById('receiptDateTime').textContent = dateTime;
@@ -647,6 +644,8 @@
             document.getElementById('receiptStatus').textContent = status;
             document.getElementById('receiptStatus').style.color = (status === 'Paid') ? '#16a34a' : '#ca8a04';
             document.getElementById('receiptMethod').textContent = method || 'Cash';
+
+            document.getElementById('receiptItemsTitle').textContent = itemized ? 'Items paid' : 'Items on the order';
 
             let itemsHtml = '';
             items.forEach(item => {

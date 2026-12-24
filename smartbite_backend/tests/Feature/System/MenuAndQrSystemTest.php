@@ -26,6 +26,17 @@ class MenuAndQrSystemTest extends SystemTestCase
         $this->assertSame([], $soup['Modifiers']);
     }
 
+    public function test_menu_reports_quantity_sold_across_every_order_and_date(): void
+    {
+        $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 3], ['menu_item_id' => 'ITM002', 'quantity' => 1]]);
+        DB::table('Order')->update(['OrderDate' => '2025-01-01']);
+        $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 2]], [], $this->otherWaiter);
+
+        $items = $this->apiAs($this->waiter)->getJson('/api/menu-items')->assertOk()->json();
+
+        $this->assertSame(['ITM001' => 5, 'ITM002' => 1, 'ITM003' => 0], collect($items)->pluck('TotalSold', 'MenuItem_ID')->sortKeys()->all());
+    }
+
     public function test_kitchen_staff_can_toggle_availability_both_ways(): void
     {
         $first = $this->apiAs($this->kitchen)

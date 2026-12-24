@@ -82,7 +82,7 @@ class PaymentController extends Controller
                 ->firstOrFail();
 
             if ($order->OrderStatus !== 'Open') {
-                abort(409, 'This order has already been paid.');
+                abort(409, $order->OrderStatus === 'Cancelled' ? 'This order has been cancelled.' : 'This order has already been paid.');
             }
 
             $totalPaid = (float) Payment::where('Order_ID', $orderId)->sum('AmountPaid');

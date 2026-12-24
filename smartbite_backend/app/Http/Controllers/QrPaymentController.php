@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\QrPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 
 class QrPaymentController extends Controller
 {
@@ -22,9 +21,9 @@ class QrPaymentController extends Controller
             'qr_image' => 'required|image|max:5120',
         ]);
 
-        // QRImage stores a URL to the file, not raw binary.
+        // Stored without a host so it loads from any address, including phones.
         $path = $request->file('qr_image')->store('qr-codes', 'public');
-        $url = Storage::url($path);
+        $url = '/storage/'.$path;
 
         $qrPayment = QrPayment::first();
         if ($qrPayment) {
@@ -33,7 +32,7 @@ class QrPaymentController extends Controller
             QrPayment::create(['QR_ID' => 'QR0001', 'Manager_User_ID' => Auth::id(), 'QRImage' => $url]);
         }
 
-        return redirect('/qrimage')->with('success', 'QR Code saved successfully!');
+        return redirect('/qr-payment')->with('success', 'QR Code saved successfully!');
     }
 
     /**

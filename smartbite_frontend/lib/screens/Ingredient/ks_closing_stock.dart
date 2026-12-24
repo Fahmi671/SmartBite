@@ -21,7 +21,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     super.initState();
     _controllers = widget.ingredients
         .map((ingredient) => TextEditingController(
-              text: ingredient['closingQty'] != null ? ingredient['closingQty'].toString() : '',
+              text: (ingredient['closingQty'] as num?)?.toStringAsFixed(2) ?? '',
             ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
@@ -88,7 +88,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
         ingredient['closingQty'] = parsedValues[i];
 
         final consumed = consumption[ingredient['id']] ?? 0.0;
-        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(1)} ${ingredient['unit']} consumed');
+        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(2)} ${ingredient['unit']} consumed');
       }
 
       if (!mounted) return;
@@ -151,7 +151,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         Text(
-                          'Opening ${ingredient['openingQty'] ?? 'not saved'} + Restock ${ingredient['restockToday']} − Waste ${ingredient['wasteToday']} ${ingredient['unit']}',
+                          'Opening ${(ingredient['openingQty'] as num?)?.toStringAsFixed(2) ?? 'not saved'} + Restock ${(ingredient['restockToday'] as num).toStringAsFixed(2)} − Waste ${(ingredient['wasteToday'] as num).toStringAsFixed(2)} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],

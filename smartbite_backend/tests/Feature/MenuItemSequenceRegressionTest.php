@@ -16,12 +16,12 @@ class MenuItemSequenceRegressionTest extends SystemTestCase
     {
         for ($i = 1; $i <= 3; $i++) {
             $this->actingAs($this->manager)
-                ->post('/menu/additem', [
+                ->post('/menu/items/add', [
                     'item_name' => "Extra Item {$i}",
                     'category_id' => 'CAT001',
                     'price' => 1.00,
                 ])
-                ->assertRedirect('/menu/listmenuitem');
+                ->assertRedirect('/menu/items');
         }
 
         $ids = DB::table('MenuItem')->orderBy('MenuItem_ID')->pluck('MenuItem_ID')->all();
@@ -46,12 +46,12 @@ class MenuItemSequenceRegressionTest extends SystemTestCase
         ]);
 
         $this->actingAs($this->manager)
-            ->post('/menu/additem', [
+            ->post('/menu/items/add', [
                 'item_name' => 'Via App',
                 'category_id' => 'CAT001',
                 'price' => 1.00,
             ])
-            ->assertRedirect('/menu/listmenuitem');
+            ->assertRedirect('/menu/items');
 
         $this->assertDatabaseHas('MenuItem', ['MenuItem_ID' => 'ITM004', 'ItemName' => 'Via App']);
     }

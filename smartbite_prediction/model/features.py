@@ -1,148 +1,130 @@
-"""Shared feature engineering used by both training and inference."""
+"""Step 2: prepare the data for XGBoost (weekday, holiday, recent usage).
+
+Training and prediction both use these functions, so XGBoost always sees the data prepared the same way.
+"""
 
 import json
 import os
-import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent.parent / ".env")
 
-# Columns the model is trained/predicted on. lag_1/lag_7/lag_14 and the two
-# rolling stats are the standard autoregressive feature set for gradient-
-# boosted demand forecasting: short-term persistence, weekly and ~2-week
-# seasonality, plus a volatility signal.
-FEATURE_COLUMNS = [
+STATE = "Kelantan"
+WEEKEND = [4, 5]  # Friday and Saturday (Monday is 0)
+
+NORMAL_DAYS = 90  # normal usage = average of up to this many previous working days
+MIN_DAYS = 14  # working days needed before the features can be calculated
+WEEKDAY_CAUTION = 4  # with 4 earlier Fridays, "usual Friday" is half those Fridays and half the normal usage
+WEEKDAY_COLUMNS = [f"usual_weekday_{day}" for day in range(7)]  # 0 is Monday
+
+# What XGBoost looks at.
+FEATURES = [
     "day_of_week",
     "is_weekend",
     "is_public_holiday",
-    "is_commercial_observance",
-    "is_payday_period",
-    "lag_1",
-    "lag_7",
-    "lag_14",
-    "rolling_mean_7",
-    "rolling_std_7",
+    # Recent usage, compared with the ingredient's normal usage (1.0 = normal, 2.0 = double).
+    "usage_1_day_ago",
+    "usage_7_days_ago",
+    "usage_14_days_ago",
+    "average_last_7_days",
+    "spread_last_7_days",
 ]
 
-# This restaurant's weekend is Friday-Saturday (Kelantan), not Saturday-Sunday.
-KELANTAN_WEEKEND_DAYS = [4, 5]  # Friday, Saturday
-
-# Maps Calendarific's holiday "type" to our category column.
-_TYPE_TO_CATEGORY = {
-    "National holiday": "public_holiday",
-    "Observance": "commercial_observance",
-}
-
-# One API call per calendar year, cached in memory for the process's lifetime.
-_holidays_by_year: dict[int, dict] = {}
+_holidays: dict[int, set[str]] = {}  # remembered per year, so the calendar is asked only once
 
 
-def _fetch_holidays_for_year(year: int) -> dict:
-    """Fetches one year's Malaysia holidays from the Calendarific API, grouped by category."""
-    if year in _holidays_by_year:
-        return _holidays_by_year[year]
-
-    result = {"public_holiday": set(), "commercial_observance": set()}
-    api_key = os.environ.get("CALENDARIFIC_API_KEY")
-
-    if api_key:
-        url = f"https://calendarific.com/api/v2/holidays?api_key={api_key}&country=MY&year={year}"
-        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+def public_holidays(year: int) -> set[str]:
+    """Returns the public holidays in our state for one year, as "YYYY-MM-DD"."""
+    if year not in _holidays:
+        query = urllib.parse.urlencode({"api_key": os.environ.get("CALENDARIFIC_API_KEY", ""), "country": "MY", "year": year})
+        request = urllib.request.Request(
+            f"https://calendarific.com/api/v2/holidays?{query}", headers={"User-Agent": "Mozilla/5.0"}
+        )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
-                data = json.loads(response.read())
-            for holiday in data["response"]["holidays"]:
-                # A holiday can list multiple types; the first one we recognize wins.
-                category = _category_for_holiday(holiday.get("type", []))
-                if category:
-                    result[category].add(holiday["date"]["iso"])
-        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, TimeoutError):
-            pass  # API unreachable/rate-limited — treat the year as having no known holidays.
-
-    _holidays_by_year[year] = result
-    return result
+                days = json.load(response)["response"]["holidays"]
+            _holidays[year] = {day["date"]["iso"][:10] for day in days if _is_our_holiday(day)}
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            # Not remembered, so the next call tries again. The error text is not printed: it can contain the key.
+            print(f"WARNING: no holiday calendar for {year} ({type(error).__name__}), so no day counts as a holiday.")
+            return set()
+    return _holidays[year]
 
 
-def _category_for_holiday(types: list[str]) -> str | None:
-    """Returns 'public_holiday'/'commercial_observance' for the first recognized type, else None."""
-    for holiday_type in types:
-        if holiday_type in _TYPE_TO_CATEGORY:
-            return _TYPE_TO_CATEGORY[holiday_type]
-    return None
+def _is_our_holiday(day: dict) -> bool:
+    is_day_off = any("holiday" in kind.lower() for kind in day["type"])
+    states = day["states"]
+    return is_day_off and (states == "All" or any(state["name"] == STATE for state in states))
 
 
-def _is_public_holiday(date: pd.Timestamp) -> bool:
-    return date.strftime("%Y-%m-%d") in _fetch_holidays_for_year(date.year)["public_holiday"]
-
-
-def _is_commercial_observance(date: pd.Timestamp) -> bool:
-    return date.strftime("%Y-%m-%d") in _fetch_holidays_for_year(date.year)["commercial_observance"]
-
-
-def _is_payday_period(day_of_month: int) -> bool:
-    # Malaysian salaries typically pay around the 25th — people tend to
-    # dine out more in the days just before and after payday.
-    return day_of_month >= 25 or day_of_month <= 5
-
-
-def _fill_calendar_gaps(one_ingredient_rows: pd.DataFrame) -> pd.DataFrame:
-    """Inserts a NaN-quantity row for any date with no log at all, within one ingredient's own date range."""
-    full_range = pd.date_range(one_ingredient_rows["date"].min(), one_ingredient_rows["date"].max(), freq="D")
-    filled = one_ingredient_rows.set_index("date").reindex(full_range)
-    filled.index.name = "date"
-    filled["ingredient_id"] = filled["ingredient_id"].ffill().bfill()
-    return filled.reset_index()
-
-
-def _rolling_mean_last_7_days(quantities: pd.Series) -> pd.Series:
-    # shift(1) excludes today, so this feature never "sees" the answer it's predicting.
-    # min_periods=4 (rather than the default, which requires all 7 days present) means
-    # a day or two with no logged quantity within the window doesn't blank out the
-    # whole feature — it's still computed over whatever real days are known.
-    return quantities.shift(1).rolling(window=7, min_periods=4).mean()
-
-
-def _rolling_std_last_7_days(quantities: pd.Series) -> pd.Series:
-    return quantities.shift(1).rolling(window=7, min_periods=4).std()
-
-
-def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Adds calendar and lag/rolling-average features to a consumption dataframe."""
+def add_calendar(df: pd.DataFrame) -> pd.DataFrame:
+    """Adds the weekday, weekend and public holiday of each row's date."""
     df = df.copy()
-    df["date"] = pd.to_datetime(df["date"])
-    df = df.sort_values(["ingredient_id", "date"]).reset_index(drop=True)
-
-    # Step 1: fill in any missing days so lag/rolling features stay calendar-accurate.
-    # A day with no logged Closing entry at all would otherwise just be absent as a
-    # row — but lag_7/rolling_mean_7 below are computed by row position, so a missing
-    # row quietly makes "7 rows back" drift away from "7 calendar days back" as gaps
-    # accumulate. Filling the gap explicitly (as an unknown quantity, not a guessed
-    # one) keeps every lag/rolling feature calendar-accurate regardless of how
-    # logging was skipped.
-    df = df.groupby("ingredient_id", group_keys=False).apply(_fill_calendar_gaps)
-    df = df.reset_index(drop=True)
-
-    # Step 2: calendar features.
     df["day_of_week"] = df["date"].dt.dayofweek
-    df["is_weekend"] = df["day_of_week"].isin(KELANTAN_WEEKEND_DAYS).astype(int)
-    df["is_public_holiday"] = df["date"].apply(_is_public_holiday).astype(int)
-    df["is_commercial_observance"] = df["date"].apply(_is_commercial_observance).astype(int)
-    df["is_payday_period"] = df["date"].dt.day.apply(_is_payday_period).astype(int)
+    df["is_weekend"] = df["day_of_week"].isin(WEEKEND).astype(int)
+    holidays = set().union(*(public_holidays(year) for year in df["date"].dt.year.unique()))
+    df["is_public_holiday"] = df["date"].dt.strftime("%Y-%m-%d").isin(holidays).astype(int)
+    return df
 
-    # Step 3: lag features — this ingredient's own quantity from 1/7/14 days ago.
-    # Grouped per ingredient so groups don't bleed into each other.
-    quantities_by_ingredient = df.groupby("ingredient_id")["quantity"]
-    df["lag_1"] = quantities_by_ingredient.shift(1)
-    df["lag_7"] = quantities_by_ingredient.shift(7)
-    df["lag_14"] = quantities_by_ingredient.shift(14)
 
-    # Step 4: rolling mean/std of the past 7 days — std captures how
-    # volatile/predictable this ingredient's recent demand has been.
-    df["rolling_mean_7"] = df.groupby("ingredient_id")["quantity"].transform(_rolling_mean_last_7_days)
-    df["rolling_std_7"] = df.groupby("ingredient_id")["quantity"].transform(_rolling_std_last_7_days).fillna(0.0)
+def predict_usage(model, rows: pd.DataFrame) -> pd.Series:
+    """The mix: half is the average of XGBoost, the normal usage and the 7-day average. Half is the usual weekday."""
+    xgboost = model.predict(rows[FEATURES]).clip(min=0)
+    recent = (xgboost + 1 + rows["average_last_7_days"]) / 3 * rows["normal_usage"]  # 1 = the normal usage
+    return (recent + usual_weekday(rows)) / 2
 
+
+def usual_weekday(rows: pd.DataFrame) -> pd.Series:
+    """What is usually used on the weekday of each row's date."""
+    ratio = rows[WEEKDAY_COLUMNS].to_numpy()[np.arange(len(rows)), rows["day_of_week"]]
+    return ratio * rows["normal_usage"]
+
+
+def predict_operations(model, rows: pd.DataFrame, operations: int) -> pd.Series:
+    """Total usage of the next operations. Each row holds one ingredient on the first date.
+
+    Later dates use their own calendar, but the same recent usage, because nothing newer is known yet.
+    """
+    days = [rows.assign(date=rows["date"] + pd.Timedelta(days=day)) for day in range(operations)]
+    return sum(predict_usage(model, add_calendar(day)) for day in days)
+
+
+def add_features(usage: pd.DataFrame) -> pd.DataFrame:
+    """Adds the FEATURES, WEEKDAY_COLUMNS and normal_usage to rows of ingredient_id, date and quantity.
+
+    "Days ago" means working days, so closed days are skipped. Every usage number comes only from
+    earlier rows. To prepare a day that has not happened yet, add it with an empty (NaN) quantity.
+    """
+    df = usage.copy()
+    df["date"] = pd.to_datetime(df["date"])
+    df["quantity"] = df["quantity"].astype(float)
+    df = df.sort_values(["ingredient_id", "date"], ignore_index=True)
+
+    df = add_calendar(df)
+
+    quantity = df.groupby("ingredient_id")["quantity"]
+
+    def previous(days: int, minimum: int, measure: str) -> pd.Series:
+        return quantity.transform(lambda q: q.shift(1).rolling(days, min_periods=minimum).agg(measure))
+
+    df["normal_usage"] = previous(NORMAL_DAYS, MIN_DAYS, "mean")
+    normal = df["normal_usage"].where(df["normal_usage"] > 0)  # never used = no comparison possible
+    df["usage_1_day_ago"] = quantity.shift(1) / normal
+    df["usage_7_days_ago"] = quantity.shift(7) / normal
+    df["usage_14_days_ago"] = quantity.shift(14) / normal
+    df["average_last_7_days"] = previous(7, 7, "mean") / normal
+    df["spread_last_7_days"] = previous(7, 7, "std") / normal
+
+    # The middle usage of each weekday, pulled towards normal (1) while there are only a few of that weekday.
+    for day, column in enumerate(WEEKDAY_COLUMNS):
+        same_day = df["quantity"].where(df["day_of_week"] == day).groupby(df["ingredient_id"])
+        middle = same_day.transform(lambda q: q.shift(1).rolling(NORMAL_DAYS, min_periods=1).median())
+        count = same_day.transform(lambda q: q.shift(1).rolling(NORMAL_DAYS, min_periods=0).count())
+        df[column] = (1 + count / (count + WEEKDAY_CAUTION) * (middle / normal - 1)).where(count > 0, 1.0)
     return df

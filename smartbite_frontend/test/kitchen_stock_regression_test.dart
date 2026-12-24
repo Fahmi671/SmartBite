@@ -75,7 +75,7 @@ void main() {
       expect(find.text("Save today's opening stock before entering closing stock."), findsOneWidget);
       await tester.tap(find.text('Opening Stock'));
       await tester.pumpAndSettle();
-      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '10.0');
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '10.00');
       await tester.tap(find.text('SAVE OPENING STOCK'));
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();

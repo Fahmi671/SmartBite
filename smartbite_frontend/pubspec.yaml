@@ -1,5 +1,5 @@
 name: smartbite_waiter
-description: "A new Flutter project."
+description: "SmartBite mobile app for the waiters and kitchen staff of Kedai Makan Sri Gerong."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -31,14 +31,12 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   http: ^1.6.0
   print_bluetooth_thermal: ^1.2.1
   esc_pos_utils_plus: ^2.0.4
   shared_preferences: ^2.5.5
   permission_handler: ^12.0.3
+  flutter_foreground_task: ^10.0.0
 
 dev_dependencies:
   flutter_test:

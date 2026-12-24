@@ -1,11 +1,29 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
 import 'package:smartbite_waiter/screens/Menu/ks_menu.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_opening_stock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_closing_stock.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_log_waste.dart';
+
+// Stands in for the backend: a two-item menu, and success for every write.
+Future<void> withFakeServer(Future<void> Function() body) {
+  final client = MockClient((request) async => http.Response(
+        jsonEncode(request.method == 'GET'
+            ? [
+                {'MenuItem_ID': 'ITM001', 'ItemName': 'Teh O Ais', 'Category': 'Drinks', 'IsAvailable': true},
+                {'MenuItem_ID': 'ITM002', 'ItemName': 'Bihun Goreng', 'Category': 'Bihun', 'IsAvailable': true},
+              ]
+            : <String, dynamic>{}),
+        200,
+      ));
+  return http.runWithClient(body, () => client);
+}
 
 void main() {
   // Login now calls the real /api/login endpoint (see login.dart), so it
@@ -20,23 +38,25 @@ void main() {
     expect(find.text('Ingredient Stock'), findsOneWidget);
   });
 
-  testWidgets('Menu Availability: toggling a switch flips its value and shows a confirmation', (WidgetTester tester) async {
+  testWidgets('Menu Availability: toggling a switch flips its value and shows a confirmation', (WidgetTester tester) => withFakeServer(() async {
     await tester.pumpWidget(const MaterialApp(home: MenuAvailabilityScreen()));
+    await tester.pumpAndSettle();
 
     final firstSwitch = find.byType(Switch).first;
     final Switch switchWidgetBefore = tester.widget(firstSwitch);
     expect(switchWidgetBefore.value, isTrue);
 
     await tester.tap(firstSwitch);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final Switch switchWidgetAfter = tester.widget(firstSwitch);
     expect(switchWidgetAfter.value, isFalse);
     expect(find.textContaining('marked Unavailable'), findsOneWidget);
-  });
+  }));
 
-  testWidgets('Menu Availability: category chips filter the list', (WidgetTester tester) async {
+  testWidgets('Menu Availability: category chips filter the list', (WidgetTester tester) => withFakeServer(() async {
     await tester.pumpWidget(const MaterialApp(home: MenuAvailabilityScreen()));
+    await tester.pumpAndSettle();
 
     // All items visible by default.
     expect(find.widgetWithText(Card, 'Teh O Ais'), findsOneWidget);
@@ -47,8 +67,7 @@ void main() {
 
     expect(find.widgetWithText(Card, 'Teh O Ais'), findsOneWidget);
     expect(find.widgetWithText(Card, 'Bihun Goreng'), findsNothing);
-    expect(find.widgetWithText(Card, 'Nasi Goreng Kampung'), findsNothing);
-  });
+  }));
 
   testWidgets('Opening Stock: a negative quantity is rejected', (WidgetTester tester) async {
     final ingredients = [
@@ -81,7 +100,7 @@ void main() {
     expect(ingredients.first['closingQty'], isNull); // unchanged
   });
 
-  testWidgets('Log Waste: a zero quantity is rejected, a valid one updates the running total', (WidgetTester tester) async {
+  testWidgets('Log Waste: a zero quantity is rejected, a valid one updates the running total', (WidgetTester tester) => withFakeServer(() async {
     final ingredients = [
       {'id': 'ING001', 'name': 'Tomato', 'unit': 'kg', 'previousClosing': 5.0, 'openingQty': 5.0, 'closingQty': null, 'restockToday': 0.0, 'wasteToday': 0.0},
     ];
@@ -103,6 +122,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ingredients.first['wasteToday'], 1.5);
-    expect(find.text('Waste Today: 1.5 kg'), findsOneWidget);
+    expect(find.text('Waste Today: 1.50 kg'), findsOneWidget);
+  }));
+
+  testWidgets('Log Waste: a lost connection shows an error and allows retrying', (WidgetTester tester) {
+    final client = MockClient((_) async => throw http.ClientException('offline'));
+    return http.runWithClient(() async {
+      final ingredients = [
+        {'id': 'ING001', 'name': 'Tomato', 'unit': 'kg', 'wasteToday': 0.0},
+      ];
+      await tester.pumpWidget(MaterialApp(home: LogWasteScreen(ingredients: ingredients)));
+      await tester.tap(find.text('Log'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, '1');
+      await tester.tap(find.text('SUBMIT'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining("Couldn't reach the server"), findsOneWidget);
+      expect(find.text('SUBMIT'), findsOneWidget);
+      expect(ingredients.first['wasteToday'], 0.0);
+    }, () => client);
   });
 }

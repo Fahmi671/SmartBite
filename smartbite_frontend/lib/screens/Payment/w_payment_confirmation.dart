@@ -26,6 +26,18 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
   final TextEditingController _cashController = TextEditingController();
   double _change = 0.0;
   bool _submitting = false;
+  Future<String?>? _qrImage;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.paymentMethod != 'Cash') _qrImage = _fetchQrImage();
+  }
+
+  Future<String?> _fetchQrImage() async {
+    final response = await ApiClient.get('/qr-payment');
+    return ApiClient.decode(response)['QRImage'] as String?;
+  }
 
   @override
   void dispose() {
@@ -206,7 +218,29 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
               ),
               child: Column(
                 children: [
-                  Icon(Icons.qr_code_2, size: 150, color: Colors.grey[800]),
+                  FutureBuilder<String?>(
+                    future: _qrImage,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const CircularProgressIndicator();
+                      }
+                      final path = snapshot.data;
+                      if (path == null) {
+                        return Text(
+                          snapshot.hasError
+                              ? 'Could not load the QR code.'
+                              : 'No QR code has been uploaded by the manager yet.',
+                          textAlign: TextAlign.center,
+                        );
+                      }
+                      return Image.network(
+                        '${ApiConfig.host}$path',
+                        height: 260,
+                        semanticLabel: 'Payment QR code',
+                        errorBuilder: (_, _, _) => const Text('Could not load the QR code.'),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 16),
                   const Text(
                     'Scan to Pay',

@@ -124,7 +124,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Restock Today: ${ingredient['restockToday']} ${ingredient['unit']}',
+                          'Restock Today: ${(ingredient['restockToday'] as num).toStringAsFixed(2)} ${ingredient['unit']}',
                           style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ],

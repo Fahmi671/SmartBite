@@ -1,27 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:smartbite_waiter/screens/Menu/ks_menu.dart';
 import 'package:smartbite_waiter/screens/Ingredient/ks_ingredient_stock_main.dart';
 import 'package:smartbite_waiter/screens/Homepage/ks_printer_setup.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
 import 'package:smartbite_waiter/config/api.dart';
+import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
-
-// Shared with ks_printer_setup.dart — both read/write the same saved printer MAC.
-const _printerMacPrefsKey = 'kitchen_printer_mac';
-
-/// Formats a printed-ticket timestamp, e.g. "26 Jul 2026, 3:45 PM".
-String _formatPrintedAt(DateTime dt) {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-  final period = dt.hour >= 12 ? 'PM' : 'AM';
-  final minute = dt.minute.toString().padLeft(2, '0');
-  return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour12:$minute $period';
-}
 
 class KitchenHomeScreen extends StatefulWidget {
   const KitchenHomeScreen({super.key});
@@ -31,138 +19,76 @@ class KitchenHomeScreen extends StatefulWidget {
 }
 
 class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
+  final _poller = PrintPoller();
   Timer? _printPollTimer;
-  bool _polling = false;
+  int _waiting = 0;
+  bool _onlyWhileOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _printPollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _pollPrintJobs());
+    if (Platform.isAndroid) {
+      _startInBackground();
+    } else {
+      _printFromThisScreen();
+    }
   }
 
   @override
   void dispose() {
     _printPollTimer?.cancel();
+    FlutterForegroundTask.removeTaskDataCallback(_onServiceData);
     super.dispose();
   }
 
-  // Polls for pending print jobs and prints them via the connected printer.
-  Future<void> _pollPrintJobs() async {
-    if (_polling) return;
-    // The home screen stays mounted while staff use the menu and stock screens.
+  Future<void> _startInBackground() async {
+    FlutterForegroundTask.addTaskDataCallback(_onServiceData);
+    final started = await BackgroundPrinting.start();
+    if (!mounted || started) return;
+    setState(() => _onlyWhileOpen = true);
+    _printFromThisScreen();
+  }
+
+  void _printFromThisScreen() {
+    _printPollTimer = Timer.periodic(pollEvery, (_) async {
+      final status = await _poller.poll();
+      if (status != null) _showStatus(status);
+    });
+  }
+
+  void _onServiceData(Object data) => _showStatus(PrintStatus.fromMap(data as Map));
+
+  void _showStatus(PrintStatus status) {
     if (!mounted) return;
-    _polling = true;
-    try {
-      final jobs = await _fetchPendingPrintJobs();
-      for (final job in jobs) {
-        if (!mounted) return;
-        final printed = await _printJob(job);
-        if (!printed) break;
-        if (!mounted) return;
-
-        await _markPrintJobPrinted(job['Print_ID'] as String);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Printed: ${job['Title']}'),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } on Exception {
-      // Silently retry next tick.
-    } finally {
-      _polling = false;
+    if (status.signedOut) {
+      _logOut(message: 'Your login has ended. Log in again to keep printing.');
+      return;
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _fetchPendingPrintJobs() async {
-    final response = await ApiClient.get('/print-jobs/pending');
-    return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
-  }
-
-  Future<void> _markPrintJobPrinted(String printId) async {
-    final response = await ApiClient.post('/print-jobs/$printId/mark-printed');
-    ApiClient.decode(response);
-  }
-
-  /// Reconnects to the previously saved printer, if any.
-  Future<bool> _reconnectSavedPrinter() async {
-    if (await PrintBluetoothThermal.connectionStatus) return true;
-    final prefs = await SharedPreferences.getInstance();
-    final mac = prefs.getString(_printerMacPrefsKey);
-    if (mac == null) return false;
-    return PrintBluetoothThermal.connect(macPrinterAddress: mac);
-  }
-
-  /// Formats and sends one print job to the connected printer.
-  Future<bool> _printJob(Map<String, dynamic> job) async {
-    if (!await _reconnectSavedPrinter()) return false;
-
-    final profile = await CapabilityProfile.load();
-    final generator = Generator(PaperSize.mm58, profile);
-    final bytes = <int>[];
-
-    final subtitle = job['Subtitle'] as String?;
-    final title = (job['Title'] as String?) ?? '';
-    final printedAt = _formatPrintedAt(DateTime.now());
-
-    final items = ((job['Items'] as List?) ?? const [])
-        .cast<Map<String, dynamic>>();
-    bool isDrink(Map<String, dynamic> item) =>
-        (item['category'] as String? ?? '').trim().toLowerCase() == 'minuman';
-    final foodItems = items.where((item) => !isDrink(item)).toList();
-    final drinkItems = items.where(isDrink).toList();
-    void addSection(String heading, List<Map<String, dynamic>> sectionItems) {
-      bytes.addAll(generator.text(
-        title,
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          height: PosTextSize.size2,
-          width: PosTextSize.size2,
+    if (status.waiting != _waiting) setState(() => _waiting = status.waiting);
+    for (final title in status.printed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Printed: $title'),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
         ),
-      ));
-      if (subtitle != null && subtitle.isNotEmpty) {
-        for (final line in subtitle.split('\n')) {
-          bytes.addAll(generator.text(line, styles: const PosStyles(align: PosAlign.center)));
-        }
-      }
-      bytes.addAll(generator.text(printedAt, styles: const PosStyles(align: PosAlign.center)));
-      bytes.addAll(generator.hr());
-      bytes.addAll(generator.text(heading, styles: const PosStyles(align: PosAlign.center, bold: true)));
-      bytes.addAll(generator.hr());
-
-      for (final item in sectionItems) {
-        final modifiers = (item['modifiers'] as List?) ?? const [];
-        final remark = (item['remark'] as String?) ?? '';
-        final label = item['label'] as String?;
-
-        final name = '${item['quantity']}x ${item['name']}${label != null ? '  [$label]' : ''}';
-        bytes.addAll(generator.text(name, styles: const PosStyles(bold: true)));
-        for (final modifier in modifiers) {
-          bytes.addAll(generator.text('  - $modifier'));
-        }
-        if (remark.isNotEmpty) {
-          bytes.addAll(generator.text('  Note: $remark'));
-        }
-      }
+      );
     }
+  }
 
-    if (foodItems.isNotEmpty) addSection('MAKANAN', foodItems);
-    if (foodItems.isNotEmpty && drinkItems.isNotEmpty) {
-      bytes.addAll(generator.hr(ch: '='));
-      bytes.addAll(generator.text('CUT HERE', styles: const PosStyles(align: PosAlign.center, bold: true)));
-      bytes.addAll(generator.hr(ch: '='));
-    }
-    if (drinkItems.isNotEmpty) addSection('MINUMAN', drinkItems);
+  Future<void> _logOut({String? message}) async {
+    _printPollTimer?.cancel();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await BackgroundPrinting.stop();
+    await KitchenSession.clear();
+    await ApiClient.logout();
+    navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (context) => const LoginScreen()), (_) => false);
+    if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
 
-    bytes.addAll(generator.hr());
-    bytes.addAll(generator.feed(2));
-    bytes.addAll(generator.cut());
-
-    return PrintBluetoothThermal.writeBytes(bytes);
+  void _openPrinterSetup() {
+    Navigator.push(context, MaterialPageRoute(builder: (context) => const PrinterSetupScreen()));
   }
 
   @override
@@ -217,7 +143,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.18),
+                          color: Colors.white.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: const Text(
@@ -235,43 +161,52 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                   Container(
                     margin: const EdgeInsets.only(right: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
+                      color: Colors.white.withValues(alpha: 0.18),
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
                       icon: const Icon(Icons.print, color: Colors.white),
                       tooltip: 'Printer Setup',
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const PrinterSetupScreen()),
-                        );
-                      },
+                      onPressed: _openPrinterSetup,
                     ),
                   ),
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
+                      color: Colors.white.withValues(alpha: 0.18),
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
                       icon: const Icon(Icons.logout, color: Colors.white),
                       tooltip: 'Log Out',
-                      onPressed: () async {
-                        await ApiClient.logout();
-                        if (!context.mounted) return;
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
-                          ),
-                        );
-                      },
+                      onPressed: () => _logOut(),
                     ),
                   ),
                 ],
               ),
             ),
+
+            if (_waiting > 0 || _onlyWhileOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: Material(
+                  color: AppColors.warningBg,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ListTile(
+                    leading: const Icon(Icons.print_disabled, color: AppColors.warningIcon),
+                    title: Text(
+                      _waiting > 0 ? '$_waiting ticket(s) waiting to print' : 'Keep this app open to print',
+                      style: const TextStyle(color: AppColors.warningText, fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      _waiting > 0
+                          ? 'The printer is not connected. Turn it on, or tap here to choose it.'
+                          : 'Background printing could not start on this phone.',
+                      style: const TextStyle(color: AppColors.warningText),
+                    ),
+                    onTap: _waiting > 0 ? _openPrinterSetup : null,
+                  ),
+                ),
+              ),
 
             const SizedBox(height: 32),
 
@@ -315,7 +250,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                             borderRadius: BorderRadius.circular(24),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withOpacity(0.3),
+                                color: AppColors.primary.withValues(alpha: 0.3),
                                 blurRadius: 15,
                                 offset: const Offset(0, 8),
                               ),
@@ -327,7 +262,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                               Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.15),
+                                  color: Colors.white.withValues(alpha: 0.15),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -380,7 +315,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                             border: Border.all(color: AppColors.border),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.02),
+                                color: Colors.black.withValues(alpha: 0.02),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),

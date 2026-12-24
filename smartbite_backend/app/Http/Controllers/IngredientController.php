@@ -3,22 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\DemandPrediction;
 use App\Models\Ingredient;
 use App\Models\StockHistoryLog;
 use App\Support\Ids;
 use App\Support\IngredientStock;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class IngredientController extends Controller
 {
     public function index(Request $request)
     {
         $validated = $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:today']);
-        $date = $validated['date'] ?? today()->toDateString();
+        $date = $validated['date'] ?? IngredientStock::workingDay()->toDateString();
         $levels = IngredientStock::currentLevels();
         $dailyTotals = IngredientStock::dailyTotals($date, $date)->keyBy('ingredient_id');
 
-        $ingredients = Ingredient::with('category')->orderBy('IngredientName')->get()->map(function ($ingredient) use ($levels) {
+        $ingredients = Ingredient::with('category')->orderBy('Category_ID')->orderBy('Ingredient_ID')->get()->map(function ($ingredient) use ($levels) {
             $stock = $levels->get($ingredient->Ingredient_ID);
 
             $ingredient->currentStock = $stock;
@@ -56,9 +58,9 @@ class IngredientController extends Controller
         ]);
 
         // Initial stock is recorded as today's Opening entry.
-        $this->upsertTodayOpening($ingredientId, $validated['initial_stock']);
+        $this->saveFirstCount($ingredientId, $validated['initial_stock']);
 
-        return redirect('/inventory/listinventory')->with('success', 'Successfully Added');
+        return redirect('/inventory')->with('success', 'Successfully Added');
     }
 
     public function edit(string $id)
@@ -66,10 +68,7 @@ class IngredientController extends Controller
         $ingredient = Ingredient::findOrFail($id);
         $categories = Category::where('CategoryType', 'Ingredient')->orderBy('CategoryName')->get();
 
-        $currentStock = StockHistoryLog::where('Ingredient_ID', $id)
-            ->where('LogType', 'Opening')
-            ->where('LogDate', now()->toDateString())
-            ->value('Quantity');
+        $currentStock = IngredientStock::currentLevels($id)->get($id);
 
         return view('Inventory.EditIngredient', compact('ingredient', 'categories', 'currentStock'));
     }
@@ -93,19 +92,18 @@ class IngredientController extends Controller
             'MinimumTrigger' => $validated['min_trigger'],
         ]);
 
-        if (array_key_exists('current_stock', $validated) && $validated['current_stock'] !== null) {
-            $this->upsertTodayOpening($id, $validated['current_stock']);
-        }
-
-        return redirect('/inventory/listinventory')->with('success', 'Successfully Edited');
+        return redirect('/inventory')->with('success', 'Successfully Edited');
     }
 
     public function destroy(string $id)
     {
-        StockHistoryLog::where('Ingredient_ID', $id)->delete();
-        Ingredient::where('Ingredient_ID', $id)->delete();
+        DB::transaction(function () use ($id) {
+            DemandPrediction::where('Ingredient_ID', $id)->delete();
+            StockHistoryLog::where('Ingredient_ID', $id)->delete();
+            Ingredient::where('Ingredient_ID', $id)->delete();
+        });
 
-        return redirect('/inventory/listinventory')->with('success', 'Successfully Deleted');
+        return redirect('/inventory')->with('success', 'Successfully Deleted');
     }
 
     private function validated(Request $request, bool $requireInitialStock): array
@@ -113,10 +111,12 @@ class IngredientController extends Controller
         return $request->validate([
             'ingredient_name' => 'required|string|max:100',
             'category_id' => 'required|exists:Category,Category_ID',
-            'min_trigger' => 'required|numeric|min:0',
+            'min_trigger' => 'required|numeric|min:0|max:999999.99',
             'unit' => 'required|string|max:20',
-            'initial_stock' => $requireInitialStock ? 'required|numeric|min:0' : 'nullable|numeric|min:0',
-            'current_stock' => 'nullable|numeric|min:0',
+            'initial_stock' => $requireInitialStock ? 'required|numeric|min:0|max:999999.99' : 'nullable|numeric|min:0|max:999999.99',
+        ], [
+            'min_trigger.max' => 'The minimum trigger is too high.',
+            'initial_stock.max' => 'The initial stock is too high.',
         ]);
     }
 
@@ -125,29 +125,15 @@ class IngredientController extends Controller
         return Ingredient::whereRaw('LOWER("IngredientName") = ?', [strtolower($name)])->exists();
     }
 
-    private function upsertTodayOpening(string $ingredientId, float $quantity): void
+    private function saveFirstCount(string $ingredientId, float $quantity): void
     {
-        $today = now();
-        IngredientStock::recordChange([$ingredientId], $today->toDateString(), function () use ($ingredientId, $quantity, $today) {
-            $existing = StockHistoryLog::where('Ingredient_ID', $ingredientId)
-                ->where('LogType', 'Opening')
-                ->where('LogDate', $today->toDateString())
-                ->first();
-
-            if ($existing) {
-                $existing->update(['Quantity' => $quantity]);
-
-                return;
-            }
-
-            StockHistoryLog::create([
-                'StockLog_ID' => Ids::make('stock_log_id_seq', 'SLG', 5),
-                'Ingredient_ID' => $ingredientId,
-                'LogDate' => $today->toDateString(),
-                'LogTime' => $today->toTimeString(),
-                'LogType' => 'Opening',
-                'Quantity' => $quantity,
-            ]);
-        });
+        StockHistoryLog::create([
+            'StockLog_ID' => Ids::make('stock_log_id_seq', 'SLG', 5),
+            'Ingredient_ID' => $ingredientId,
+            'LogDate' => now()->toDateString(),
+            'LogTime' => now()->toTimeString(),
+            'LogType' => 'Opening',
+            'Quantity' => $quantity,
+        ]);
     }
 }

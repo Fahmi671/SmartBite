@@ -47,8 +47,8 @@ class StockAndWasteSystemTest extends SystemTestCase
         $index = $this->stockIndex();
 
         $this->assertCount(2, $index);
-        $this->assertSame('Chicken', $index[0]['IngredientName']);
-        $this->assertSame('Rice', $index[1]['IngredientName']);
+        $this->assertSame('Rice', $index[0]['IngredientName']); // by category, then ID
+        $this->assertSame('Chicken', $index[1]['IngredientName']);
 
         $rice = $this->stockFor('ING001');
         $this->assertNull($rice['openingQty']);
@@ -118,13 +118,13 @@ class StockAndWasteSystemTest extends SystemTestCase
         $date = today()->toDateString();
         \Illuminate\Support\Carbon::setTestNow(now()->addDay());
         $manager = $this->actingAs($this->manager);
-        $report = $manager->get('/inventory/listinventory?date='.$date)->assertOk();
+        $report = $manager->get('/inventory?date='.$date)->assertOk();
         $this->assertMoney(11, $report->viewData('dailyTotals')['ING001']->consumption);
         $this->assertMoney(3, $report->viewData('ingredients')->firstWhere('Ingredient_ID', 'ING001')->currentStock);
         $manager->get('/dashboard')->assertOk()->assertViewHas('lowStockCount', 1);
-        $forecast = $manager->postJson('/prediction/demandprediction/generate', ['days' => 1])->assertOk();
+        $forecast = $manager->postJson('/demand-prediction/generate', ['target_date' => today()->toDateString(), 'operations' => 1])->assertOk();
         $rice = collect($forecast->json('results'))->firstWhere('Ingredient', 'Rice');
-        $this->assertMoney(8, $rice['RecommendedPurchaseAmount']);
+        $this->assertMoney(13, $rice['RecommendedPurchaseAmount']); // 11 predicted + 5 minimum - 3 in stock
     }
 
     public function test_closing_cannot_exceed_opening_plus_restock(): void
@@ -227,6 +227,68 @@ class StockAndWasteSystemTest extends SystemTestCase
         $this->assertMoney(7.5, $this->stockFor('ING001')['previousClosing']);
     }
 
+    public function test_last_closing_is_shown_after_days_off(): void
+    {
+        $this->assertNull($this->stockFor('ING001')['previousClosingDate']);
+        foreach ([['2026-10-20', 9], ['2026-10-24', 4]] as [$date, $quantity]) {
+            DB::table('StockHistoryLog')->insert([
+                'StockLog_ID' => 'T'.$quantity, 'Ingredient_ID' => 'ING001', 'LogDate' => $date, 'LogTime' => '00:24:00', 'LogType' => 'Closing', 'Quantity' => $quantity,
+            ]);
+        }
+        $rice = $this->stockFor('ING001');
+        $this->assertMoney(4, $rice['previousClosing']);
+        $this->assertSame('2026-10-23', $rice['previousClosingDate']);
+        $this->assertNull($rice['openingQty']);
+        $this->assertNull($rice['closingQty']);
+    }
+
+    public function test_entries_before_2am_belong_to_the_previous_working_day(): void
+    {
+        $at = fn (string $time) => \Illuminate\Support\Carbon::setTestNow($time);
+
+        $at('2026-10-27 16:30:00');
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 10]])->assertOk();
+        $at('2026-10-27 23:50:00');
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 7]])->assertOk();
+
+        // After midnight the hub still shows the 27th, and a recount replaces the 23:50 one.
+        $at('2026-10-28 00:24:00');
+        $this->assertMoney(10, $this->stockFor('ING001')['openingQty']);
+        $this->restock('ING001', 2)->assertOk();
+        $this->waste('ING001', 1)->assertCreated();
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 6]])
+            ->assertOk()->assertJsonPath('consumption.ING001', 5);
+        $closing = DB::table('StockHistoryLog')->where('LogType', 'Closing')->get();
+        $this->assertCount(1, $closing);
+        $this->assertSame('2026-10-28', $closing[0]->LogDate); // the real clock date is kept
+        $this->assertDatabaseHas('WasteLog', ['LogDate' => '2026-10-27']);
+        $this->assertMoney(6, \App\Support\IngredientStock::currentLevels()->get('ING001'));
+
+        $at('2026-10-28 01:59:59');
+        $this->assertMoney(6, $this->stockFor('ING001')['closingQty']);
+
+        // From 2 AM it is the 28th.
+        $at('2026-10-28 02:00:00');
+        $stock = $this->stockFor('ING001');
+        $this->assertNull($stock['openingQty']);
+        $this->assertNull($stock['closingQty']);
+        $this->assertMoney(6, $stock['previousClosing']);
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 6]])->assertUnprocessable();
+
+        // The next night must not mix with the closing already dated the 28th.
+        $at('2026-10-28 16:30:00');
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 9]])->assertOk();
+        $this->assertMoney(9, \App\Support\IngredientStock::currentLevels()->get('ING001'));
+        $at('2026-10-29 00:30:00');
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 4]])
+            ->assertOk()->assertJsonPath('consumption.ING001', 5);
+
+        $days = \App\Support\IngredientStock::dailyTotals('2026-10-27', '2026-10-29')->keyBy('date');
+        $this->assertSame(['2026-10-27', '2026-10-28'], $days->keys()->all());
+        $this->assertMoney(5, $days['2026-10-27']->consumption);
+        $this->assertMoney(5, $days['2026-10-28']->consumption);
+    }
+
     public function test_stock_endpoints_validate_their_input(): void
     {
         $this->opening([['ingredient_id' => 'ING999', 'quantity' => 1]])
@@ -250,6 +312,8 @@ class StockAndWasteSystemTest extends SystemTestCase
 
     public function test_kitchen_can_log_waste(): void
     {
+        $this->opening([['ingredient_id' => 'ING002', 'quantity' => 4]])->assertOk();
+
         $response = $this->waste('ING002', 1.5, 'Expired')->assertCreated()->json();
 
         $this->assertMatchesRegularExpression('/^WST\d{5}$/', $response['WasteLog_ID']);
@@ -264,6 +328,16 @@ class StockAndWasteSystemTest extends SystemTestCase
         ]);
 
         $this->assertMoney(1.5, $this->stockFor('ING002')['wasteToday']);
+    }
+
+    public function test_waste_needs_an_opening_count_and_cannot_exceed_stock(): void
+    {
+        $this->waste('ING002', 1)->assertUnprocessable()->assertJsonValidationErrors('quantity');
+
+        $this->opening([['ingredient_id' => 'ING002', 'quantity' => 4]])->assertOk();
+        $this->waste('ING002', 4.5)->assertUnprocessable()->assertJsonValidationErrors('quantity');
+
+        $this->assertSame(0, DB::table('WasteLog')->count());
     }
 
     public function test_waste_payload_is_validated(): void

@@ -57,6 +57,16 @@ void main() {
           body = {'message': 'Receipt Sent'};
         } else if (path.endsWith('/receipt')) {
           body = {'order': order, 'items': order['Items'], 'payment': payment};
+        } else if (path.endsWith('/qr-payment')) {
+          body = {'QRImage': null};
+        } else if (path.endsWith('/payment')) {
+          body = {
+            'AlreadyPaid': fullyPaid ? 20 : 10,
+            'HasUnallocatedPayments': false,
+            'Items': [
+              {'OrderItem_ID': 'OIT00001', 'PaidQuantity': fullyPaid ? 2 : 1},
+            ],
+          };
         } else if (path.endsWith('/menu-items')) {
           body = <dynamic>[];
         } else if (path.endsWith('/payments')) {

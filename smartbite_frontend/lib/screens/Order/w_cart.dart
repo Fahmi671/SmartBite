@@ -285,7 +285,7 @@ class _CartScreenState extends State<CartScreen> {
                                           ),
                                           border: Border.all(
                                             color: AppColors.warningIcon
-                                                .withOpacity(0.3),
+                                                .withValues(alpha: 0.3),
                                           ), // 30% opacity yellow
                                         ),
                                         child: Row(

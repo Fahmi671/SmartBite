@@ -83,17 +83,6 @@ class ReceiptAndPrintJobSystemTest extends SystemTestCase
             ->assertJsonValidationErrors('email');
     }
 
-    public function test_receipt_pdf_download_returns_a_pdf(): void
-    {
-        $order = $this->paidOrder();
-
-        $response = $this->apiAs($this->waiter)
-            ->get("/api/orders/{$order['Order_ID']}/receipt/pdf")
-            ->assertOk();
-
-        $this->assertStringContainsString('application/pdf', $response->headers->get('content-type'));
-    }
-
     public function test_receipt_is_not_available_for_another_waiters_order(): void
     {
         $order = $this->paidOrder();
@@ -101,7 +90,6 @@ class ReceiptAndPrintJobSystemTest extends SystemTestCase
 
         $this->apiAs($this->otherWaiter)->getJson("/api/orders/{$orderId}/receipt")->assertNotFound();
         $this->apiAs($this->otherWaiter)->postJson("/api/orders/{$orderId}/receipt/email", ['email' => 'guest@example.com'])->assertNotFound();
-        $this->apiAs($this->otherWaiter)->get("/api/orders/{$orderId}/receipt/pdf")->assertNotFound();
     }
 
     // ------------------------------------------------------------- print jobs

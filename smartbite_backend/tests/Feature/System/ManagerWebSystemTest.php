@@ -43,6 +43,10 @@ class ManagerWebSystemTest extends SystemTestCase
 
     public function test_waste_log_uses_its_own_date_independently_of_sales_and_waiter_filters(): void
     {
+        $this->apiAs($this->kitchen)->postJson('/api/stock/opening', ['entries' => [
+            ['ingredient_id' => 'ING001', 'quantity' => 10],
+            ['ingredient_id' => 'ING002', 'quantity' => 4],
+        ]])->assertOk();
         $this->apiAs($this->kitchen)->postJson('/api/waste', [
             'ingredient_id' => 'ING001', 'quantity' => 0.25, 'reason' => 'Dropped',
         ])->assertCreated();
@@ -92,22 +96,22 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         $manager = $this->actingAs($this->manager);
 
-        $manager->get('/menu/listmenuitem')->assertOk();
-        $manager->get('/menu/additem')->assertOk();
-        $manager->get('/menu/viewmenuitem/ITM001')->assertOk();
-        $manager->get('/menu/editmenuitem/ITM001')->assertOk();
+        $manager->get('/menu/items')->assertOk();
+        $manager->get('/menu/items/add')->assertOk();
+        $manager->get('/menu/items/ITM001')->assertOk();
+        $manager->get('/menu/items/ITM001/edit')->assertOk();
     }
 
     public function test_manager_can_add_a_menu_item_with_modifiers(): void
     {
         $this->actingAs($this->manager)
-            ->post('/menu/additem', [
+            ->post('/menu/items/add', [
                 'item_name' => 'Mee Goreng',
                 'category_id' => 'CAT001',
                 'price' => 8.50,
                 'modifier_ids' => ['MOD001'],
             ])
-            ->assertRedirect('/menu/listmenuitem');
+            ->assertRedirect('/menu/items');
 
         $this->assertDatabaseHas('MenuItem', [
             'MenuItem_ID' => 'ITM004',
@@ -122,12 +126,12 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         // Regression: the form omits modifier_ids when no box is checked.
         $this->actingAs($this->manager)
-            ->post('/menu/additem', [
+            ->post('/menu/items/add', [
                 'item_name' => 'Plain Rice',
                 'category_id' => 'CAT001',
                 'price' => 2.00,
             ])
-            ->assertRedirect('/menu/listmenuitem');
+            ->assertRedirect('/menu/items');
 
         $this->assertDatabaseHas('MenuItem', ['MenuItem_ID' => 'ITM004', 'ItemName' => 'Plain Rice']);
         $this->assertSame(0, DB::table('MenuItemModifier')->where('MenuItem_ID', 'ITM004')->count());
@@ -144,12 +148,12 @@ class ManagerWebSystemTest extends SystemTestCase
 
         try {
             $this->actingAs($this->manager)
-                ->post('/menu/additem', [
+                ->post('/menu/items/add', [
                     'item_name' => 'Emulated',
                     'category_id' => 'CAT001',
                     'price' => 1.00,
                 ])
-                ->assertRedirect('/menu/listmenuitem');
+                ->assertRedirect('/menu/items');
 
             $this->assertDatabaseHas('MenuItem', [
                 'ItemName' => 'Emulated',
@@ -164,13 +168,13 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_duplicate_menu_item_name_is_rejected(): void
     {
         $this->actingAs($this->manager)
-            ->from('/menu/additem')
-            ->post('/menu/additem', [
+            ->from('/menu/items/add')
+            ->post('/menu/items/add', [
                 'item_name' => 'nasi goreng',
                 'category_id' => 'CAT001',
                 'price' => 1.00,
             ])
-            ->assertRedirect('/menu/additem')
+            ->assertRedirect('/menu/items/add')
             ->assertSessionHasErrors('item_name');
 
         $this->assertSame(3, DB::table('MenuItem')->count());
@@ -179,14 +183,14 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_manager_can_edit_and_delete_a_menu_item(): void
     {
         $this->actingAs($this->manager)
-            ->post('/menu/editmenuitem/ITM002', [
+            ->post('/menu/items/ITM002/edit', [
                 'item_name' => 'Teh Tarik Special',
                 'category_id' => 'CAT001',
                 'price' => 4.20,
                 'is_available' => '0',
                 'modifier_ids' => ['MOD002'],
             ])
-            ->assertRedirect('/menu/viewmenuitem/ITM002');
+            ->assertRedirect('/menu/items/ITM002');
 
         $this->assertDatabaseHas('MenuItem', [
             'MenuItem_ID' => 'ITM002',
@@ -196,11 +200,43 @@ class ManagerWebSystemTest extends SystemTestCase
         ]);
 
         $this->actingAs($this->manager)
-            ->post('/menu/viewmenuitem/ITM002/delete')
-            ->assertRedirect('/menu/listmenuitem');
+            ->post('/menu/items/ITM002/delete')
+            ->assertRedirect('/menu/items');
 
         $this->assertDatabaseMissing('MenuItem', ['MenuItem_ID' => 'ITM002']);
         $this->assertSame(0, DB::table('MenuItemModifier')->where('MenuItem_ID', 'ITM002')->count());
+    }
+
+    public function test_records_in_use_are_kept_intact_when_delete_is_refused(): void
+    {
+        $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 1]]);
+        $links = DB::table('MenuItemModifier')->where('MenuItem_ID', 'ITM001')->count();
+        $this->assertGreaterThan(0, $links);
+        DB::table('StockHistoryLog')->insert([
+            'StockLog_ID' => 'SLG00001', 'Ingredient_ID' => 'ING001', 'LogDate' => now()->toDateString(),
+            'LogTime' => '10:00:00', 'LogType' => 'Opening', 'Quantity' => 3,
+        ]);
+        DB::table('WasteLog')->insert([
+            'WasteLog_ID' => 'WST00001', 'KitchenStaff_User_ID' => 'K001', 'Ingredient_ID' => 'ING001',
+            'QuantityWaste' => 1, 'LogDate' => now()->toDateString(), 'Reason' => 'Expired',
+        ]);
+
+        foreach (['/menu/items/ITM001', '/inventory/ING001', '/staff/W001'] as $path) {
+            $this->actingAs($this->manager)->from($path)->post($path.'/delete')
+                ->assertRedirect($path)->assertSessionHasErrors('in_use');
+        }
+
+        $this->assertSame($links, DB::table('MenuItemModifier')->where('MenuItem_ID', 'ITM001')->count());
+        $this->assertDatabaseHas('StockHistoryLog', ['StockLog_ID' => 'SLG00001']);
+        $this->assertDatabaseHas('Waiter', ['User_ID' => 'W001']);
+    }
+
+    public function test_only_an_active_manager_can_open_manager_pages(): void
+    {
+        $this->actingAs($this->waiter)->get('/dashboard')->assertForbidden();
+
+        $this->manager->update(['User_Status' => 'Resigned']);
+        $this->actingAs($this->manager)->get('/dashboard')->assertForbidden();
     }
 
     // --------------------------------------------------------------- category
@@ -209,35 +245,35 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         $manager = $this->actingAs($this->manager);
 
-        $manager->get('/menu/listcategory')->assertOk()->assertSee('Main');
-        $manager->get('/menu/listcategory?type=inventory')->assertOk()->assertSee('Raw');
-        $manager->get('/menu/addcategory?type=inventory')->assertOk();
+        $manager->get('/menu/categories')->assertOk()->assertSee('Main');
+        $manager->get('/menu/categories?type=inventory')->assertOk()->assertSee('Raw');
+        $manager->get('/menu/categories/add?type=inventory')->assertOk();
     }
 
     public function test_manager_can_add_edit_and_delete_a_category(): void
     {
         $this->actingAs($this->manager)
-            ->post('/menu/addcategory', ['type' => 'menu', 'category_name' => 'Drinks'])
-            ->assertRedirect('/menu/listcategory?type=menu');
+            ->post('/menu/categories/add', ['type' => 'menu', 'category_name' => 'Drinks'])
+            ->assertRedirect('/menu/categories?type=menu');
 
         $this->assertDatabaseHas('Category', ['Category_ID' => 'CAT003', 'CategoryType' => 'MenuItem']);
 
         $this->actingAs($this->manager)
-            ->post('/menu/editcategory/CAT003', ['category_name' => 'Beverages'])
-            ->assertRedirect('/menu/listcategory?type=menu');
+            ->post('/menu/categories/CAT003/edit', ['category_name' => 'Beverages'])
+            ->assertRedirect('/menu/categories?type=menu');
         $this->assertDatabaseHas('Category', ['Category_ID' => 'CAT003', 'CategoryName' => 'Beverages']);
 
         $this->actingAs($this->manager)
-            ->post('/menu/editcategory/CAT003/delete')
-            ->assertRedirect('/menu/listcategory?type=menu');
+            ->post('/menu/categories/CAT003/delete')
+            ->assertRedirect('/menu/categories?type=menu');
         $this->assertDatabaseMissing('Category', ['Category_ID' => 'CAT003']);
     }
 
     public function test_duplicate_category_name_is_rejected(): void
     {
         $this->actingAs($this->manager)
-            ->from('/menu/addcategory?type=menu')
-            ->post('/menu/addcategory', ['type' => 'menu', 'category_name' => 'main'])
+            ->from('/menu/categories/add?type=menu')
+            ->post('/menu/categories/add', ['type' => 'menu', 'category_name' => 'main'])
             ->assertSessionHasErrors('category_name');
 
         $this->assertSame(2, DB::table('Category')->count());
@@ -246,8 +282,8 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_category_in_use_cannot_be_deleted(): void
     {
         $this->actingAs($this->manager)
-            ->from('/menu/listcategory')
-            ->post('/menu/editcategory/CAT001/delete')
+            ->from('/menu/categories')
+            ->post('/menu/categories/CAT001/delete')
             ->assertSessionHasErrors('category');
 
         $this->assertDatabaseHas('Category', ['Category_ID' => 'CAT001']);
@@ -259,28 +295,28 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         $manager = $this->actingAs($this->manager);
 
-        $manager->get('/menu/listmodifiers')->assertOk();
-        $manager->get('/menu/addmodifier')->assertOk();
+        $manager->get('/menu/modifiers')->assertOk();
+        $manager->get('/menu/modifiers/add')->assertOk();
 
-        $manager->post('/menu/addmodifier', ['modifier_name' => 'Extra Rice', 'price_change' => 1.50])
-            ->assertRedirect('/menu/listmodifiers');
+        $manager->post('/menu/modifiers/add', ['modifier_name' => 'Extra Rice', 'price_change' => 1.50])
+            ->assertRedirect('/menu/modifiers');
         $this->assertDatabaseHas('Modifier', ['Modifier_ID' => 'MOD004', 'PriceChange' => 1.50]);
 
         // MOD001 is attached to ITM001, so it cannot be deleted.
         $this->actingAs($this->manager)
-            ->from('/menu/listmodifiers')
-            ->post('/menu/editmodifier/MOD001/delete')
+            ->from('/menu/modifiers')
+            ->post('/menu/modifiers/MOD001/delete')
             ->assertSessionHasErrors('modifier');
         $this->assertDatabaseHas('Modifier', ['Modifier_ID' => 'MOD001']);
 
         $this->actingAs($this->manager)
-            ->post('/menu/editmodifier/MOD004', ['modifier_name' => 'Extra Rice Large', 'price_change' => 2.00])
-            ->assertRedirect('/menu/listmodifiers');
+            ->post('/menu/modifiers/MOD004/edit', ['modifier_name' => 'Extra Rice Large', 'price_change' => 2.00])
+            ->assertRedirect('/menu/modifiers');
         $this->assertDatabaseHas('Modifier', ['Modifier_ID' => 'MOD004', 'ModifierName' => 'Extra Rice Large']);
 
         $this->actingAs($this->manager)
-            ->post('/menu/editmodifier/MOD004/delete')
-            ->assertRedirect('/menu/listmodifiers');
+            ->post('/menu/modifiers/MOD004/delete')
+            ->assertRedirect('/menu/modifiers');
         $this->assertDatabaseMissing('Modifier', ['Modifier_ID' => 'MOD004']);
     }
 
@@ -290,16 +326,16 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         $manager = $this->actingAs($this->manager);
 
-        $manager->get('/inventory/listinventory')->assertOk();
-        $manager->get('/inventory/addingredient')->assertOk();
+        $manager->get('/inventory')->assertOk();
+        $manager->get('/inventory/add')->assertOk();
 
-        $manager->post('/inventory/addingredient', [
+        $manager->post('/inventory/add', [
             'ingredient_name' => 'Egg',
             'category_id' => 'CAT002',
             'unit' => 'pcs',
             'min_trigger' => 10,
             'initial_stock' => 30,
-        ])->assertRedirect('/inventory/listinventory');
+        ])->assertRedirect('/inventory');
 
         $this->assertDatabaseHas('Ingredient', ['Ingredient_ID' => 'ING003', 'IngredientName' => 'Egg']);
         $this->assertDatabaseHas('StockHistoryLog', [
@@ -310,28 +346,133 @@ class ManagerWebSystemTest extends SystemTestCase
         ]);
     }
 
-    public function test_editing_an_ingredient_updates_todays_stock(): void
+    public function test_manager_can_edit_an_ingredient_but_not_its_stock(): void
     {
-        $this->actingAs($this->manager)
-            ->get('/inventory/editingredient/ING001')
-            ->assertOk();
-
-        $this->actingAs($this->manager)
-            ->post('/inventory/editingredient/ING001', [
-                'ingredient_name' => 'Rice Premium',
-                'category_id' => 'CAT002',
-                'unit' => 'kg',
-                'min_trigger' => 5,
-                'current_stock' => 25,
-            ])
-            ->assertRedirect('/inventory/listinventory');
-
-        $this->assertDatabaseHas('Ingredient', ['Ingredient_ID' => 'ING001', 'IngredientName' => 'Rice Premium']);
-        $this->assertDatabaseHas('StockHistoryLog', [
-            'Ingredient_ID' => 'ING001',
-            'LogType' => 'Opening',
-            'Quantity' => 25.00,
+        DB::table('StockHistoryLog')->insert([
+            ['StockLog_ID' => 'SLG90001', 'Ingredient_ID' => 'ING001', 'LogDate' => now()->toDateString(), 'LogTime' => '09:00:00', 'LogType' => 'Opening', 'Quantity' => 10],
+            ['StockLog_ID' => 'SLG90002', 'Ingredient_ID' => 'ING001', 'LogDate' => now()->toDateString(), 'LogTime' => '10:00:00', 'LogType' => 'Closing', 'Quantity' => 4],
         ]);
+        $this->actingAs($this->manager)->get('/inventory/ING001/edit')->assertOk()
+            ->assertViewHas('currentStock', 4.0)->assertDontSee('name="current_stock"', false);
+
+        $this->actingAs($this->manager)->post('/inventory/ING001/edit', [
+            'ingredient_name' => 'Rice Premium', 'category_id' => 'CAT002', 'unit' => 'kg', 'min_trigger' => 6, 'current_stock' => 25,
+        ])->assertRedirect('/inventory');
+
+        $this->assertDatabaseHas('Ingredient', ['Ingredient_ID' => 'ING001', 'IngredientName' => 'Rice Premium', 'MinimumTrigger' => 6]);
+        $this->assertEquals([10, 4], DB::table('StockHistoryLog')->orderBy('StockLog_ID')->pluck('Quantity')->map(fn ($q) => (float) $q)->all());
+    }
+
+    public function test_too_big_numbers_show_a_message(): void
+    {
+        $manager = $this->actingAs($this->manager);
+        $manager->post('/menu/items/add', ['item_name' => 'Big', 'category_id' => 'CAT001', 'price' => 999999999])
+            ->assertSessionHasErrors(['price' => 'The price is too high.']);
+        $manager->post('/menu/modifiers/add', ['modifier_name' => 'Big', 'price_change' => 999999999])->assertSessionHasErrors('price_change');
+        $manager->post('/inventory/add', ['ingredient_name' => 'Big', 'category_id' => 'CAT002', 'unit' => 'kg', 'min_trigger' => 999999999, 'initial_stock' => 999999999])
+            ->assertSessionHasErrors(['min_trigger', 'initial_stock']);
+        $kitchen = $this->apiAs($this->kitchen);
+        $kitchen->postJson('/api/stock/opening', ['entries' => [['ingredient_id' => 'ING001', 'quantity' => 999999999]]])
+            ->assertUnprocessable()->assertJsonPath('message', 'A stock quantity is too high.');
+        $kitchen->postJson('/api/stock/restock', ['ingredient_id' => 'ING001', 'quantity' => 999999999])->assertUnprocessable();
+    }
+
+    public function test_wrong_report_dates_fall_back_to_the_defaults(): void
+    {
+        $manager = $this->actingAs($this->manager);
+        $usual = $manager->get('/analytics')->assertOk();
+        $wrong = $manager->get('/analytics?sales_start=abc&sales_end=2026-13-45&trend_start[]=x&history_start=1&waste_date=abc&waste_period=yearly')->assertOk();
+        foreach (['salesStart', 'salesEnd', 'trendStart', 'trendEnd', 'historyStart', 'historyEnd', 'wasteDate', 'wastePeriod'] as $key) {
+            $this->assertSame($usual->viewData($key), $wrong->viewData($key), $key);
+        }
+        $this->assertSame(['2026-10-22', '2026-10-28'], [$usual->viewData('salesStart'), $usual->viewData('salesEnd')]);
+    }
+
+    public function test_modifier_names_must_be_different(): void
+    {
+        $manager = $this->actingAs($this->manager);
+        $manager->post('/menu/modifiers/add', ['modifier_name' => ' extra egg ', 'price_change' => 1])->assertSessionHasErrors(['modifier_name' => 'Modifier already exists']);
+        $manager->post('/menu/modifiers/MOD002/edit', ['modifier_name' => 'Extra Egg', 'price_change' => 1])->assertSessionHasErrors('modifier_name');
+        $manager->post('/menu/modifiers/MOD001/edit', ['modifier_name' => 'EXTRA EGG', 'price_change' => 3])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('Modifier', ['Modifier_ID' => 'MOD001', 'ModifierName' => 'EXTRA EGG', 'PriceChange' => 3]);
+    }
+
+    public function test_ticked_modifiers_are_kept_after_an_error(): void
+    {
+        $ticked = fn (string $page) => preg_match_all('/value="(MOD\d+)"[^>]*checked/', $page, $found) ? $found[1] : [];
+        $item = ['item_name' => 'teh tarik', 'category_id' => 'CAT001', 'price' => 5];
+        $submit = fn (string $url, array $modifiers) => $ticked($this->actingAs($this->manager)->followingRedirects()->from($url)
+            ->post($url, $item + ['modifier_ids' => $modifiers])->assertOk()->assertSee('Item already exists')->getContent());
+
+        $this->assertSame(['MOD001', 'MOD003'], $submit('/menu/items/add', ['MOD001', 'MOD003']));
+        $this->assertSame(['MOD003'], $submit('/menu/items/ITM001/edit', ['MOD003']));
+        $this->assertSame([], $submit('/menu/items/ITM001/edit', [])); // every tick removed on purpose
+        $saved = $ticked($this->actingAs($this->manager)->get('/menu/items/ITM001/edit')->getContent());
+        sort($saved);
+        $this->assertSame(['MOD001', 'MOD002'], $saved);
+    }
+
+    public function test_owner_account_is_protected(): void
+    {
+        $form = fn (array $changes = []) => array_merge([
+            'full_name' => 'Boss', 'phone_number' => '0123456789', 'status' => 'Active', 'role' => 'Manager', 'is_owner' => '1',
+        ], $changes);
+        $owner = $this->actingAs($this->manager);
+
+        $owner->get('/staff/M001/edit')->assertOk()->assertDontSee('Resigned</option>', false)->assertDontSee('DELETE</button>', false);
+        foreach ([['status' => 'Resigned'], ['is_owner' => '0'], ['role' => 'Waiter', 'employment_type' => 'Full-Time']] as $change) {
+            $owner->post('/staff/M001/edit', $form($change))->assertSessionHasErrors('role');
+        }
+        $owner->post('/staff/M001/delete')->assertRedirect('/staff')->assertSessionHasErrors('owner');
+        $owner->post('/staff/M001/edit', $form())->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('User', ['User_ID' => 'M001', 'User_FullName' => 'Boss', 'User_Role' => 'Manager', 'User_Status' => 'Active']);
+        $this->assertDatabaseHas('Manager', ['User_ID' => 'M001', 'IsOwner' => true]);
+
+        // A manager who is not the owner.
+        $owner->post('/staff/add', $form(['full_name' => 'Second', 'password' => 'secret1', 'is_owner' => '0']))->assertSessionHasNoErrors();
+        $second = $this->actingAs(\App\Models\User::findOrFail('M002'));
+        $second->get('/staff/M001/edit')->assertRedirect('/staff');
+        $second->post('/staff/M001/edit', $form(['password' => 'stolen1']))->assertRedirect('/staff')->assertSessionHasErrors('owner');
+        $second->post('/staff/M001/delete')->assertSessionHasErrors('owner');
+        $second->post('/staff/M002/edit', $form())->assertSessionHasErrors('is_owner');
+        $second->post('/staff/add', $form(['password' => 'secret1']))->assertSessionHasErrors('is_owner');
+        $second->post('/staff/M002/edit', $form(['full_name' => 'Renamed', 'is_owner' => '0']))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('User', ['User_ID' => 'M001', 'User_FullName' => 'Boss']);
+        $this->assertSame(1, DB::table('Manager')->where('IsOwner', true)->count());
+
+        // Only the owner can make another owner.
+        $this->actingAs($this->manager)->post('/staff/M002/edit', $form())->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('Manager', ['User_ID' => 'M002', 'IsOwner' => true]);
+    }
+
+    public function test_sales_before_2am_count_for_the_day_before(): void
+    {
+        $sell = function (string $time) {
+            \Illuminate\Support\Carbon::setTestNow($time);
+            $order = $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 1]]);
+            $this->pay($order['Order_ID'], ['payment_method' => 'Cash', 'cash_received' => 10])->assertCreated();
+
+            return $order['Order_ID'];
+        };
+        $evening = $sell('2026-10-27 22:00:00');
+        $late = $sell('2026-10-28 00:13:00');
+        $sales = fn () => $this->actingAs($this->manager)->get('/dashboard')->assertOk()->viewData('todaysSales');
+        $this->assertMoney(20, $sales()); // still the 27th
+        $next = $sell('2026-10-28 02:00:00');
+        $this->assertMoney(10, $sales()); // the 28th
+
+        $report = fn (string $day) => $this->actingAs($this->manager)->get('/analytics?'.http_build_query([
+            'sales_start' => $day, 'sales_end' => $day, 'trend_start' => $day, 'trend_end' => $day, 'history_start' => $day, 'history_end' => $day,
+        ]))->assertOk();
+        $day27 = $report('2026-10-27');
+        $this->assertMoney(20, $day27->viewData('grossSales'));
+        $this->assertEquals([20], $day27->viewData('summaryTotals'));
+        $this->assertEquals([20], $day27->viewData('itemChartDatasets')[0]['data']);
+        $this->assertMoney(20, $day27->viewData('paymentBreakdown')[0]['amount']);
+        $this->assertSame(2, $day27->viewData('dineInCount'));
+        $this->assertEqualsCanonicalizing([$evening, $late], $day27->viewData('orderHistory')->pluck('Order_ID')->all());
+        $this->assertSame([$next], $report('2026-10-28')->viewData('orderHistory')->pluck('Order_ID')->all());
+        $this->assertDatabaseHas('Order', ['Order_ID' => $late, 'OrderDate' => '2026-10-28']); // the real date is kept
     }
 
     public function test_ingredient_can_be_deleted_with_its_stock_history(): void
@@ -346,8 +487,8 @@ class ManagerWebSystemTest extends SystemTestCase
         ]);
 
         $this->actingAs($this->manager)
-            ->post('/inventory/editingredient/ING002/delete')
-            ->assertRedirect('/inventory/listinventory');
+            ->post('/inventory/ING002/delete')
+            ->assertRedirect('/inventory');
 
         $this->assertDatabaseMissing('Ingredient', ['Ingredient_ID' => 'ING002']);
         $this->assertSame(0, DB::table('StockHistoryLog')->where('Ingredient_ID', 'ING002')->count());
@@ -356,8 +497,8 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_duplicate_ingredient_name_is_rejected(): void
     {
         $this->actingAs($this->manager)
-            ->from('/inventory/addingredient')
-            ->post('/inventory/addingredient', [
+            ->from('/inventory/add')
+            ->post('/inventory/add', [
                 'ingredient_name' => 'rice',
                 'category_id' => 'CAT002',
                 'unit' => 'kg',
@@ -375,29 +516,29 @@ class ManagerWebSystemTest extends SystemTestCase
     {
         $manager = $this->actingAs($this->manager);
 
-        $manager->get('/staff/listofstaffaccount')->assertOk();
-        $manager->get('/staff/addstaffaccount')->assertOk();
+        $manager->get('/staff')->assertOk();
+        $manager->get('/staff/add')->assertOk();
 
-        $manager->post('/staff/addstaffaccount', [
+        $manager->post('/staff/add', [
             'full_name' => 'New Waiter',
             'phone_number' => '0111111111',
             'password' => 'secret123',
             'status' => 'Active',
             'role' => 'Waiter',
             'employment_type' => 'Full-Time',
-        ])->assertRedirect('/staff/listofstaffaccount');
+        ])->assertRedirect('/staff');
 
         $this->assertDatabaseHas('User', ['User_ID' => 'W004', 'User_Role' => 'Waiter', 'User_Status' => 'Active']);
         $this->assertDatabaseHas('Waiter', ['User_ID' => 'W004', 'EmploymentType' => 'Full-Time']);
 
-        $this->actingAs($this->manager)->post('/staff/addstaffaccount', [
+        $this->actingAs($this->manager)->post('/staff/add', [
             'full_name' => 'Second Manager',
             'phone_number' => '0111111112',
             'password' => 'secret123',
             'status' => 'Active',
             'role' => 'Manager',
             'is_owner' => '1',
-        ])->assertRedirect('/staff/listofstaffaccount');
+        ])->assertRedirect('/staff');
 
         $this->assertDatabaseHas('User', ['User_ID' => 'M002', 'User_Role' => 'Manager']);
         $this->assertDatabaseHas('Manager', ['User_ID' => 'M002', 'IsOwner' => true]);
@@ -406,8 +547,8 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_staff_role_details_are_required_for_the_chosen_role(): void
     {
         $this->actingAs($this->manager)
-            ->from('/staff/addstaffaccount')
-            ->post('/staff/addstaffaccount', [
+            ->from('/staff/add')
+            ->post('/staff/add', [
                 'full_name' => 'No Shift',
                 'phone_number' => '0111111111',
                 'password' => 'secret123',
@@ -421,21 +562,21 @@ class ManagerWebSystemTest extends SystemTestCase
 
     public function test_resigning_a_staff_member_revokes_their_tokens(): void
     {
-        $this->actingAs($this->manager)->post('/staff/addstaffaccount', [
+        $this->actingAs($this->manager)->post('/staff/add', [
             'full_name' => 'Soon Gone',
             'phone_number' => '0111111111',
             'password' => 'secret123',
             'status' => 'Active',
             'role' => 'Waiter',
             'employment_type' => 'Part-Time',
-        ])->assertRedirect('/staff/listofstaffaccount');
+        ])->assertRedirect('/staff');
 
         $user = User::findOrFail('W004');
         $user->createToken('mobile');
         $this->assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', 'W004')->count());
 
         $this->actingAs($this->manager)
-            ->post('/staff/editstaffaccount/W004', [
+            ->post('/staff/W004/edit', [
                 'full_name' => 'Soon Gone',
                 'phone_number' => '0111111111',
                 'password' => '',
@@ -443,14 +584,14 @@ class ManagerWebSystemTest extends SystemTestCase
                 'role' => 'Waiter',
                 'employment_type' => 'Part-Time',
             ])
-            ->assertRedirect('/staff/listofstaffaccount');
+            ->assertRedirect('/staff');
 
         $this->assertDatabaseHas('User', ['User_ID' => 'W004', 'User_Status' => 'Resigned']);
         $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', 'W004')->count());
 
         $this->actingAs($this->manager)
-            ->post('/staff/editstaffaccount/W004/delete')
-            ->assertRedirect('/staff/listofstaffaccount');
+            ->post('/staff/W004/delete')
+            ->assertRedirect('/staff');
         $this->assertDatabaseMissing('User', ['User_ID' => 'W004']);
         $this->assertDatabaseMissing('Waiter', ['User_ID' => 'W004']);
     }
@@ -462,14 +603,14 @@ class ManagerWebSystemTest extends SystemTestCase
         Storage::fake('public');
 
         $this->actingAs($this->manager)
-            ->post('/qrimage', ['qr_image' => UploadedFile::fake()->image('qr.png', 200, 200)])
-            ->assertRedirect('/qrimage');
+            ->post('/qr-payment', ['qr_image' => UploadedFile::fake()->image('qr.png', 200, 200)])
+            ->assertRedirect('/qr-payment');
 
         $qr = DB::table('QRPayment')->first();
         $this->assertSame('QR0001', $qr->QR_ID);
         $this->assertNotNull($qr->QRImage);
 
-        $this->actingAs($this->manager)->get('/qrimage')->assertOk();
+        $this->actingAs($this->manager)->get('/qr-payment')->assertOk();
 
         // The waiter app reads the same image through the API.
         $this->apiAs($this->waiter)
@@ -479,8 +620,8 @@ class ManagerWebSystemTest extends SystemTestCase
 
         // Uploading again replaces the single row instead of adding another.
         $this->actingAs($this->manager)
-            ->post('/qrimage', ['qr_image' => UploadedFile::fake()->image('qr2.png', 200, 200)])
-            ->assertRedirect('/qrimage');
+            ->post('/qr-payment', ['qr_image' => UploadedFile::fake()->image('qr2.png', 200, 200)])
+            ->assertRedirect('/qr-payment');
 
         $this->assertSame(1, DB::table('QRPayment')->count());
     }
@@ -488,8 +629,8 @@ class ManagerWebSystemTest extends SystemTestCase
     public function test_qr_upload_requires_an_image(): void
     {
         $this->actingAs($this->manager)
-            ->from('/qrimage')
-            ->post('/qrimage', [])
+            ->from('/qr-payment')
+            ->post('/qr-payment', [])
             ->assertSessionHasErrors('qr_image');
 
         $this->assertSame(0, DB::table('QRPayment')->count());

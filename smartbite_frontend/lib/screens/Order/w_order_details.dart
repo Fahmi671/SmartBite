@@ -26,10 +26,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   double _amountPaid = 0;
   bool _hasUnallocatedPayments = false;
 
-  bool _hasUnsavedChanges = false;
-  final List<Map<String, dynamic>> _pendingAddedItems = [];
-  final List<Map<String, dynamic>> _pendingUpdatedItems = [];
-  final List<Map<String, dynamic>> _pendingCancelledItems = [];
+  // Changes stay on this phone until SAVE CHANGES. An item's 'change' is 'add', 'update' or null.
+  final List<String> _removedItemIds = [];
+  bool get _hasUnsavedChanges => _removedItemIds.isNotEmpty || _items.any((item) => item['change'] != null);
 
   @override
   void initState() {
@@ -61,6 +60,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (!mounted) return;
       setState(() {
         _order = order;
+        _removedItemIds.clear();
         _menuItems = menuItems;
         _amountPaid = double.parse(paymentSummary['AlreadyPaid'].toString());
         _hasUnallocatedPayments =
@@ -101,6 +101,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     switch (status) {
       case 'Paid':
         return AppColors.statusPaid;
+      case 'Cancelled':
+        return Colors.red;
       case 'Open':
       default:
         return AppColors.statusOpen;
@@ -152,174 +154,125 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  Future<void> _saveItemEdit(
-    int index,
-    int quantity,
-    List<String> modifierIds,
-    String remark,
-  ) async {
-    final orderItem = _items[index];
-    setState(() => _mutating = true);
-    try {
-      final saved = await _updateItem(
-        widget.orderId,
-        orderItem['orderItemId'] as String,
-        quantity: quantity,
-        modifierIds: modifierIds,
-        remark: remark,
-      );
-      await _load();
-      if (!mounted) return;
-      setState(() {
-        _pendingUpdatedItems.removeWhere(
-          (e) => e['orderItemId'] == orderItem['orderItemId'],
-        );
-        _pendingUpdatedItems.add({
-          'orderItemId': orderItem['orderItemId'],
-          'name': saved['ItemName'],
-          'category': saved['Category'],
-          'quantity': saved['Quantity'],
-          'modifiers': (saved['Modifiers'] as List)
-              .map((modifier) => modifier['ModifierName'] as String)
-              .toList(),
-          'remark': saved['Remark'],
-          'label': 'UPDATE',
-        });
-        _hasUnsavedChanges = true;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Item updated — tap SAVE CHANGES to send the correction to the kitchen',
-            ),
-          ),
-        );
-      }
-    } on OrderServiceException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _mutating = false);
-    }
-  }
-
-  Future<Map<String, dynamic>> _updateItem(
-    String orderId,
-    String itemId, {
-    required int quantity,
-    List<String> modifierIds = const [],
-    String? remark,
-  }) async {
-    final response = await ApiClient.patch('/orders/$orderId/items/$itemId', {
-      'quantity': quantity,
-      'modifier_ids': modifierIds,
-      'remark': remark,
+  void _saveItemEdit(int index, int quantity, List<String> modifierIds, String remark) {
+    final item = _items[index];
+    final menuItem = _menuItemFor(item['menuItemId'] as String);
+    final modifiers = (menuItem?['Modifiers'] as List? ?? []).cast<Map<String, dynamic>>();
+    final basePrice = menuItem != null
+        ? double.parse(menuItem['Price'].toString())
+        : (item['subtotal'] as double) / (item['quantity'] as int);
+    final unitPrice = calculateUnitPrice(basePrice, modifiers, modifierIds.toSet());
+    setState(() {
+      _items[index] = {
+        ...item,
+        'quantity': quantity,
+        'modifierIds': modifierIds,
+        'modifiers': [
+          for (final m in modifiers)
+            if (modifierIds.contains(m['Modifier_ID'])) m['ModifierName'] as String,
+        ],
+        'remark': remark,
+        'subtotal': (unitPrice < 0 ? 0.0 : unitPrice) * quantity,
+        'change': item['change'] ?? 'update',
+      };
     });
-    return ApiClient.decode(response);
   }
 
-  Future<void> _deleteItem(String orderId, String itemId) async {
-    final response = await ApiClient.delete('/orders/$orderId/items/$itemId');
-    ApiClient.decode(response);
+  void _removeItem(int index) {
+    setState(() {
+      final item = _items.removeAt(index);
+      if (item['change'] != 'add') _removedItemIds.add(item['orderItemId'] as String);
+    });
   }
 
-  Future<void> _removeItem(int index) async {
-    final orderItem = _items[index];
-    setState(() => _mutating = true);
-    try {
-      await _deleteItem(widget.orderId, orderItem['orderItemId'] as String);
-      await _load();
-      setState(() {
-        _pendingUpdatedItems.removeWhere(
-          (e) => e['orderItemId'] == orderItem['orderItemId'],
-        );
-        _pendingCancelledItems.add({
-          'name': orderItem['name'],
-          'category': orderItem['category'],
-          'quantity': orderItem['quantity'],
-          'modifiers': orderItem['modifiers'],
-          'label': 'CANCEL',
-        });
-        _hasUnsavedChanges = true;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Item removed — tap SAVE CHANGES to send the correction to the kitchen',
-            ),
-          ),
-        );
-      }
-    } on OrderServiceException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
-    } finally {
-      if (mounted) setState(() => _mutating = false);
-    }
-  }
-
-  Future<void> _addItems(List<Map<String, dynamic>> cartItems) async {
-    setState(() => _mutating = true);
-    try {
+  void _addItems(List<Map<String, dynamic>> cartItems) {
+    setState(() {
       for (final cartItem in cartItems) {
         final menuItem = cartItem['item'] as Map<String, dynamic>;
-        await _addItem(
-          widget.orderId,
-          menuItemId: menuItem['MenuItem_ID'] as String,
-          quantity: cartItem['quantity'] as int,
-          modifierIds: (cartItem['selectedModifierIds'] as List).cast<String>(),
-          remark: cartItem['remark'] as String?,
-        );
-        _pendingAddedItems.add({
+        _items.add({
+          'orderItemId': null,
+          'menuItemId': menuItem['MenuItem_ID'],
           'name': menuItem['ItemName'],
           'category': menuItem['Category'],
           'quantity': cartItem['quantity'],
-          'modifiers': cartItem['modifiers'],
-          'remark': cartItem['remark'],
-          'label': 'ADD-ON',
+          'subtotal': (cartItem['total'] as num).toDouble(),
+          'paidQuantity': 0,
+          'remark': cartItem['remark'] as String? ?? '',
+          'modifierIds': (cartItem['selectedModifierIds'] as List).cast<String>(),
+          'modifiers': (cartItem['modifiers'] as List).cast<String>(),
+          'change': 'add',
         });
       }
-      await _load();
-      setState(() => _hasUnsavedChanges = true);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Item(s) added — tap SAVE CHANGES to print the add-on ticket',
-            ),
+    });
+  }
+
+  Future<bool> _confirm(String title, String message, String confirmLabel) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('GO BACK')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(confirmLabel, style: const TextStyle(color: Colors.red)),
           ),
-        );
-      }
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  // Sends every change and the kitchen ticket in one request, so either all of it is saved or none.
+  Future<void> _saveChanges() async {
+    if (_items.isEmpty &&
+        !await _confirm('Cancel this order?', 'Every item was removed. The kitchen will be told to cancel it.', 'CANCEL ORDER')) {
+      return;
+    }
+    if (!mounted) return;
+
+    Map<String, dynamic> line(Map<String, dynamic> item) => {
+      'quantity': item['quantity'],
+      'modifier_ids': item['modifierIds'],
+      'remark': item['remark'],
+    };
+    setState(() => _mutating = true);
+    try {
+      final response = ApiClient.decode(await ApiClient.post('/orders/${widget.orderId}/changes', {
+        'add': [
+          for (final item in _items)
+            if (item['change'] == 'add') {'menu_item_id': item['menuItemId'], ...line(item)},
+        ],
+        'update': [
+          for (final item in _items)
+            if (item['change'] == 'update') {'order_item_id': item['orderItemId'], ...line(item)},
+        ],
+        'remove': _removedItemIds,
+      }));
+      final ticket = response['Ticket'] as Map<String, dynamic>;
+      await _load();
+      if (!mounted) return;
+      await showKitchenTicket(
+        context,
+        title: ticket['Title'] as String,
+        subtitle: ticket['Subtitle'] as String,
+        items: (ticket['Items'] as List).cast<Map<String, dynamic>>(),
+      );
     } on OrderServiceException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+      // No answer in time: it may be saved already, so show what the server has instead of sending it twice.
+      if (e.statusCode == 408) await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
+        SnackBar(
+          content: Text(
+            e.statusCode == 408 ? 'The server was slow. Check the order below before changing it again.' : e.message,
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _mutating = false);
     }
-  }
-
-  Future<void> _addItem(
-    String orderId, {
-    required String menuItemId,
-    required int quantity,
-    List<String> modifierIds = const [],
-    String? remark,
-  }) async {
-    final response = await ApiClient.post('/orders/$orderId/items', {
-      'menu_item_id': menuItemId,
-      'quantity': quantity,
-      'modifier_ids': modifierIds,
-      'remark': remark,
-    });
-    ApiClient.decode(response);
   }
 
   // Queue failures are handled by the action that requested the ticket.
@@ -380,10 +333,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     try {
       payments = await _fetchPayments(widget.orderId);
     } on OrderServiceException catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
       return;
     }
 
@@ -536,14 +488,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final isOrderOpen = _order?['OrderStatus'] == 'Open';
-    final currentTotal = _order != null
-        ? double.parse(_order!['TotalAmount'].toString())
-        : 0.0;
+    final currentTotal = _items.fold<double>(0, (sum, item) => sum + (item['subtotal'] as double));
     final remainingBalance = (currentTotal - _amountPaid)
         .clamp(0.0, currentTotal)
         .toDouble();
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_hasUnsavedChanges && !_mutating,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _mutating) return;
+        final discard = await _confirm('Discard changes?', 'Your changes to this order are not saved yet.', 'DISCARD');
+        if (discard && context.mounted) Navigator.pop(context);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text('Order ${widget.orderId}'),
         actions: [
@@ -551,7 +508,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             IconButton(
               icon: const Icon(Icons.print_outlined),
               tooltip: 'Reprint Ticket',
-              onPressed: _mutating ? null : _reprintTicket,
+              onPressed: _mutating || _hasUnsavedChanges ? null : _reprintTicket,
             ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
@@ -573,7 +530,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       if (result != null &&
                           result is List<Map<String, dynamic>> &&
                           context.mounted) {
-                        await _addItems(result);
+                        _addItems(result);
                       }
                     },
             ),
@@ -932,16 +889,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'This order has been paid in full.',
+                  Text(
+                    _order!['OrderStatus'] == 'Cancelled' ? 'This order was cancelled.' : 'This order has been paid in full.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.grey,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SizedBox(
+                  if (_order!['OrderStatus'] != 'Cancelled') SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: OutlinedButton.icon(
@@ -986,66 +943,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   onPressed: _mutating
                       ? null
                       : (_hasUnsavedChanges
-                            ? () async {
-                                final addOns = List<Map<String, dynamic>>.from(
-                                  _pendingAddedItems,
-                                );
-                                final corrections = [
-                                  ..._pendingUpdatedItems,
-                                  ..._pendingCancelledItems,
-                                ];
-                                final subtitle = buildTicketInfo(
-                                  orderId: widget.orderId,
-                                  orderType: _order!['OrderType'] as String,
-                                  tableNumber:
-                                      _order!['TableNumber']?.toString() ??
-                                      'N/A',
-                                );
-
-                                final hasAddOns = addOns.isNotEmpty;
-                                final hasCorrections = corrections.isNotEmpty;
-                                final jobType = hasAddOns && hasCorrections
-                                    ? 'Update'
-                                    : (hasAddOns ? 'Add-On' : 'Correction');
-                                final title = hasAddOns && hasCorrections
-                                    ? 'ORDER UPDATE'
-                                    : (hasAddOns
-                                          ? 'ADD-ON TICKET'
-                                          : 'CORRECTION SLIP');
-                                final ticketItems = [...addOns, ...corrections];
-                                late final List<Map<String, dynamic>> queuedTicketItems;
-                                try {
-                                  queuedTicketItems = await _queuePrintJob(
-                                    jobType,
-                                    title,
-                                    subtitle,
-                                    ticketItems,
-                                  );
-                                } catch (e) {
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Changes saved, but the kitchen ticket could not be queued: $e. Tap Save Changes to retry.',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-                                if (!context.mounted) return;
-                                setState(() {
-                                  _hasUnsavedChanges = false;
-                                  _pendingAddedItems.clear();
-                                  _pendingUpdatedItems.clear();
-                                  _pendingCancelledItems.clear();
-                                });
-                                await showKitchenTicket(
-                                  context,
-                                  title: title,
-                                  subtitle: subtitle,
-                                  items: queuedTicketItems,
-                                );
-                              }
+                            ? _saveChanges
                             : (_items.isEmpty
                                   ? null
                                   : () {
@@ -1099,6 +997,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 }

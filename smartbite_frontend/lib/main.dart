@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
+import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
+import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
-void main() {
-  runApp(const SmartBiteWaiterApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  FlutterForegroundTask.initCommunicationPort();
+  runApp(SmartBiteWaiterApp(kitchenSignedIn: await KitchenSession.restore()));
 }
 
 class SmartBiteWaiterApp extends StatelessWidget {
-  const SmartBiteWaiterApp({super.key});
+  /// Kitchen staff stay logged in until they log out, because printing goes on while the app is closed.
+  final bool kitchenSignedIn;
+
+  const SmartBiteWaiterApp({super.key, this.kitchenSignedIn = false});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SmartBite Waiter',
+      title: 'SmartBite',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -65,7 +73,7 @@ class SmartBiteWaiterApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: const LoginScreen(),
+      home: kitchenSignedIn ? const KitchenHomeScreen() : const LoginScreen(),
     );
   }
 }
