@@ -77,16 +77,15 @@ class _MenuScreenState extends State<MenuScreen> {
     return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
-  /// Loads the menu and keeps only the available items.
+  /// Loads the whole menu. Unavailable items stay in the list, shown in grey.
   Future<List<Map<String, dynamic>>> _loadMenu() async {
     final items = await _fetchMenuItems();
-    final available = items.where((item) => item['IsAvailable'] == true).toList();
-    _menuItems = available;
+    _menuItems = items;
     _categories = [
       'All',
-      ...{for (final item in available) item['Category'] as String? ?? 'Other'},
+      ...{for (final item in items) item['Category'] as String? ?? 'Other'},
     ];
-    return available;
+    return items;
   }
 
   /// Asks for the quantity, modifiers and remark, then adds the item to the cart.
@@ -163,7 +162,10 @@ class _MenuScreenState extends State<MenuScreen> {
           final categoryItems = showAll
               ? _menuItems
               : _menuItems.where((item) => item['Category'] == _selectedCategory).toList();
-          final top = topSellers(categoryItems, showAll ? 4 : 2);
+          final top = topSellers(
+            categoryItems.where((item) => item['IsAvailable'] == true).toList(),
+            showAll ? 4 : 2,
+          );
           final filteredItems = [...top, ...categoryItems.where((item) => !top.contains(item))];
 
           return Column(
@@ -211,10 +213,12 @@ class _MenuScreenState extends State<MenuScreen> {
                         itemCount: filteredItems.length,
                         itemBuilder: (context, index) {
                           final item = filteredItems[index];
+                          final available = item['IsAvailable'] == true;
                           return Card(
+                            color: available ? null : Colors.grey[200],
                             margin: const EdgeInsets.only(bottom: 12),
                             child: InkWell(
-                              onTap: () => _showItemModal(item),
+                              onTap: available ? () => _showItemModal(item) : null,
                               borderRadius: BorderRadius.circular(16),
                               child: Padding(
                                 padding: const EdgeInsets.all(16.0),
@@ -244,9 +248,10 @@ class _MenuScreenState extends State<MenuScreen> {
                                           ],
                                           Text(
                                             item['ItemName'] as String,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold,
+                                              color: available ? null : Colors.grey[700],
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -254,30 +259,40 @@ class _MenuScreenState extends State<MenuScreen> {
                                             item['Category'] as String? ?? '',
                                             style: TextStyle(
                                               fontSize: 14,
-                                              color: Colors.grey[600],
+                                              color: available ? Colors.grey[600] : Colors.grey[700],
                                             ),
                                           ),
                                           const SizedBox(height: 8),
                                           Text(
                                             'RM ${double.parse(item['Price'].toString()).toStringAsFixed(2)}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 16,
-                                              color: AppColors.primary,
+                                              color: available ? AppColors.primary : Colors.grey[700],
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                    Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.primary,
-                                        shape: BoxShape.circle,
+                                    if (available)
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(Icons.add, color: Colors.white),
+                                      )
+                                    else
+                                      Text(
+                                        'Unavailable',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: Colors.grey[700],
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                      child: const Icon(Icons.add, color: Colors.white),
-                                    ),
                                   ],
                                 ),
                               ),

@@ -9,6 +9,7 @@ use App\Models\Waiter;
 use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 // Manages the accounts of managers, waiters and kitchen staff.
@@ -20,6 +21,12 @@ class StaffAccountController extends Controller
         'employment_type' => 'required_if:role,Waiter|in:Full-Time,Part-Time',
         'station_type' => 'required_if:role,KitchenStaff|in:Cooking,Drinks',
     ];
+
+    // At least 7 characters with a letter, a number and a special character.
+    private function passwordRule(): Password
+    {
+        return Password::min(7)->letters()->numbers()->symbols();
+    }
 
     // Shows the staff list.
     public function index()
@@ -44,7 +51,7 @@ class StaffAccountController extends Controller
         $validated = $request->validate(array_merge([
             'full_name' => 'required|string|max:100',
             'phone_number' => 'required|string|max:15',
-            'password' => 'required|string|min:6',
+            'password' => ['required', 'string', $this->passwordRule()],
             'status' => 'required|in:Active,Resigned',
             'role' => 'required|in:Manager,Waiter,KitchenStaff',
         ], self::ROLE_RULES));
@@ -89,7 +96,7 @@ class StaffAccountController extends Controller
         $validated = $request->validate(array_merge([
             'full_name' => 'required|string|max:100',
             'phone_number' => 'required|string|max:15',
-            'password' => 'nullable|string|min:6',
+            'password' => ['nullable', 'string', $this->passwordRule()],
             'status' => 'required|in:Active,Resigned',
             'role' => 'required|in:Manager,Waiter,KitchenStaff',
         ], self::ROLE_RULES));

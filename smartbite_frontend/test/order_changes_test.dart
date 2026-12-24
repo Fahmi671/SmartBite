@@ -179,15 +179,19 @@ void main() {
     });
   });
 
-  testWidgets('An open menu drops items the kitchen turns off', (tester) async {
+  testWidgets('An open menu greys out and blocks items the kitchen turns off', (tester) async {
     final server = FakeServer();
     await run(tester, server, const MenuScreen(orderType: 'Dine-in', tableNumber: '1'), () async {
       expect(find.text('Item 2'), findsOneWidget);
       server.item2Available = false;
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
-      expect(find.text('Item 2'), findsNothing);
-      expect(find.text('Item 1'), findsOneWidget);
+      expect(find.text('Item 2'), findsOneWidget);
+      expect(find.text('Unavailable'), findsOneWidget);
+      await tap(tester, find.text('Item 2'));
+      expect(find.textContaining('ADD TO CART'), findsNothing);
+      await tap(tester, find.text('Item 1'));
+      expect(find.textContaining('ADD TO CART'), findsOneWidget);
     });
   });
 

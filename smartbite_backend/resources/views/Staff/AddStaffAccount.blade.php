@@ -246,6 +246,7 @@
                     <div class="form-group">
                         <label class="form-label">Password</label>
                         <input type="password" name="password" class="form-input">
+                        <small style="display: block; margin-top: 6px; color: var(--text-muted);">At least 7 characters, with a letter, a number and a special character (like @ or #).</small>
                     </div>
 
                     <div class="form-group">

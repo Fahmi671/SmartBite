@@ -43,12 +43,12 @@ void main() {
     await http.runWithClient(() async {
       await tester.pumpWidget(const MaterialApp(home: MenuScreen(orderType: 'Dine-in', tableNumber: '1')));
       await tester.pumpAndSettle();
-      // Sold-out Mee D is skipped, the 10-10 tie stays A-Z, and nothing is listed twice.
-      expect(shown(), [badge, 'Teh', badge, 'Mee B', badge, 'Mee A', badge, 'Mee C', 'Air', 'Kopi']);
+      // Unavailable Mee D gets no badge and stays in its place, the 10-10 tie stays A-Z, and nothing is listed twice.
+      expect(shown(), [badge, 'Teh', badge, 'Mee B', badge, 'Mee A', badge, 'Mee C', 'Air', 'Kopi', 'Mee D']);
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Mee'));
       await tester.pumpAndSettle();
-      expect(shown(), [badge, 'Mee B', badge, 'Mee A', 'Mee C']);
+      expect(shown(), [badge, 'Mee B', badge, 'Mee A', 'Mee C', 'Mee D']);
 
       // An item that was never sold gets no badge.
       await tester.tap(find.widgetWithText(ChoiceChip, 'Minuman'));

@@ -429,13 +429,13 @@ class ManagerWebSystemTest extends SystemTestCase
         $this->assertDatabaseHas('Manager', ['User_ID' => 'M001', 'IsOwner' => true]);
 
         // A manager who is not the owner.
-        $owner->post('/staff/add', $form(['full_name' => 'Second', 'password' => 'secret1', 'is_owner' => '0']))->assertSessionHasNoErrors();
+        $owner->post('/staff/add', $form(['full_name' => 'Second', 'password' => 'secret@1', 'is_owner' => '0']))->assertSessionHasNoErrors();
         $second = $this->actingAs(\App\Models\User::findOrFail('M002'));
         $second->get('/staff/M001/edit')->assertRedirect('/staff');
-        $second->post('/staff/M001/edit', $form(['password' => 'stolen1']))->assertRedirect('/staff')->assertSessionHasErrors('owner');
+        $second->post('/staff/M001/edit', $form(['password' => 'stolen@1']))->assertRedirect('/staff')->assertSessionHasErrors('owner');
         $second->post('/staff/M001/delete')->assertSessionHasErrors('owner');
         $second->post('/staff/M002/edit', $form())->assertSessionHasErrors('is_owner');
-        $second->post('/staff/add', $form(['password' => 'secret1']))->assertSessionHasErrors('is_owner');
+        $second->post('/staff/add', $form(['password' => 'secret@1']))->assertSessionHasErrors('is_owner');
         $second->post('/staff/M002/edit', $form(['full_name' => 'Renamed', 'is_owner' => '0']))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('User', ['User_ID' => 'M001', 'User_FullName' => 'Boss']);
         $this->assertSame(1, DB::table('Manager')->where('IsOwner', true)->count());
@@ -522,7 +522,7 @@ class ManagerWebSystemTest extends SystemTestCase
         $manager->post('/staff/add', [
             'full_name' => 'New Waiter',
             'phone_number' => '0111111111',
-            'password' => 'secret123',
+            'password' => 'secret@123',
             'status' => 'Active',
             'role' => 'Waiter',
             'employment_type' => 'Full-Time',
@@ -534,7 +534,7 @@ class ManagerWebSystemTest extends SystemTestCase
         $this->actingAs($this->manager)->post('/staff/add', [
             'full_name' => 'Second Manager',
             'phone_number' => '0111111112',
-            'password' => 'secret123',
+            'password' => 'secret@123',
             'status' => 'Active',
             'role' => 'Manager',
             'is_owner' => '1',
@@ -544,6 +544,26 @@ class ManagerWebSystemTest extends SystemTestCase
         $this->assertDatabaseHas('Manager', ['User_ID' => 'M002', 'IsOwner' => true]);
     }
 
+    public function test_staff_password_must_be_strong(): void
+    {
+        $manager = $this->actingAs($this->manager);
+        $form = fn (string $password) => [
+            'full_name' => 'Strong', 'phone_number' => '0111111111', 'password' => $password,
+            'status' => 'Active', 'role' => 'Waiter', 'employment_type' => 'Full-Time',
+        ];
+
+        // Too short, no special character, no number, no letter.
+        foreach (['abc@12', 'abcd1234', 'abcdef@', '123456@'] as $weak) {
+            $manager->post('/staff/add', $form($weak))->assertSessionHasErrors('password');
+            $manager->post('/staff/W001/edit', $form($weak))->assertSessionHasErrors('password');
+        }
+        $this->assertDatabaseMissing('User', ['User_FullName' => 'Strong']);
+
+        $manager->post('/staff/add', $form('abcd@12'))->assertSessionHasNoErrors();
+        $manager->post('/staff/W001/edit', $form('abcd@12'))->assertSessionHasNoErrors();
+        $this->postJson('/api/login', ['user_id' => 'W001', 'password' => 'abcd@12'])->assertOk();
+    }
+
     public function test_staff_role_details_are_required_for_the_chosen_role(): void
     {
         $this->actingAs($this->manager)
@@ -551,7 +571,7 @@ class ManagerWebSystemTest extends SystemTestCase
             ->post('/staff/add', [
                 'full_name' => 'No Shift',
                 'phone_number' => '0111111111',
-                'password' => 'secret123',
+                'password' => 'secret@123',
                 'status' => 'Active',
                 'role' => 'Waiter',
             ])
@@ -565,7 +585,7 @@ class ManagerWebSystemTest extends SystemTestCase
         $this->actingAs($this->manager)->post('/staff/add', [
             'full_name' => 'Soon Gone',
             'phone_number' => '0111111111',
-            'password' => 'secret123',
+            'password' => 'secret@123',
             'status' => 'Active',
             'role' => 'Waiter',
             'employment_type' => 'Part-Time',

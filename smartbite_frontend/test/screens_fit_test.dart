@@ -37,7 +37,7 @@ http.Response _answer(http.Request request) {
       : path.endsWith('/orders')
           ? [_order]
           : path.endsWith('/menu-items')
-              ? [{'MenuItem_ID': 'ITM001', 'ItemName': 'Nasi Goreng Kampung', 'Price': '1234.50', 'IsAvailable': true, 'Category': 'Nasi Goreng', 'Modifiers': []}]
+              ? [{'MenuItem_ID': 'ITM001', 'ItemName': 'Nasi Goreng Kampung', 'Price': '1234.50', 'IsAvailable': true, 'Category': 'Nasi Goreng', 'Modifiers': []}, {'MenuItem_ID': 'ITM002', 'ItemName': 'Nasi Goreng Special', 'Price': '1234.50', 'IsAvailable': false, 'Category': 'Nasi Goreng', 'Modifiers': []}]
               : [];
   return http.Response(jsonEncode(body), 200);
 }
