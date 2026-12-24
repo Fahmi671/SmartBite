@@ -6,8 +6,10 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
+// Login and logout for the mobile app (waiters and kitchen staff).
 class ApiAuthController extends Controller
 {
+    // Checks the User ID and password, then gives the phone a token that proves who is logged in.
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -38,6 +40,7 @@ class ApiAuthController extends Controller
         ]);
     }
 
+    // Deletes the token, so the phone must log in again.
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();

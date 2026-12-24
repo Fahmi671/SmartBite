@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
 import 'package:smartbite_waiter/screens/Homepage/ks_homepage.dart';
 import 'package:smartbite_waiter/services/kitchen_printing.dart';
@@ -8,9 +9,11 @@ import 'package:smartbite_waiter/theme/app_colors.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterForegroundTask.initCommunicationPort();
+  await ApiConfig.load();
   runApp(SmartBiteWaiterApp(kitchenSignedIn: await KitchenSession.restore()));
 }
 
+/// The app itself. It opens the login screen, or the kitchen home if kitchen staff are still logged in.
 class SmartBiteWaiterApp extends StatelessWidget {
   /// Kitchen staff stay logged in until they log out, because printing goes on while the app is closed.
   final bool kitchenSignedIn;

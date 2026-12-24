@@ -14,6 +14,7 @@ List<Map<String, dynamic>> topSellers(List<Map<String, dynamic>> items, int coun
   return [for (final i in ranked.take(count)) items[i]];
 }
 
+/// The waiter chooses menu items here and adds them to the cart.
 class MenuScreen extends StatefulWidget {
   final String orderType;
   final String tableNumber;
@@ -76,6 +77,7 @@ class _MenuScreenState extends State<MenuScreen> {
     return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
+  /// Loads the menu and keeps only the available items.
   Future<List<Map<String, dynamic>>> _loadMenu() async {
     final items = await _fetchMenuItems();
     final available = items.where((item) => item['IsAvailable'] == true).toList();
@@ -87,6 +89,7 @@ class _MenuScreenState extends State<MenuScreen> {
     return available;
   }
 
+  /// Asks for the quantity, modifiers and remark, then adds the item to the cart.
   void _showItemModal(Map<String, dynamic> item) {
     final modifiers = (item['Modifiers'] as List).cast<Map<String, dynamic>>();
     final basePrice = double.parse(item['Price'].toString());
@@ -332,7 +335,9 @@ class _MenuScreenState extends State<MenuScreen> {
                         ),
                         child: Text('${_cartItems.length} items'),
                       ),
-                      const Text('VIEW CART'),
+                      const Flexible(
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text('VIEW CART')),
+                      ),
                       Text(
                         'RM ${_cartItems.fold<double>(0, (sum, item) => sum + item['total']).toStringAsFixed(2)}',
                       ),

@@ -27,6 +27,7 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     _load();
   }
 
+  /// Gets the paired Bluetooth devices and the saved printer.
   Future<void> _load() async {
     setState(() => _loading = true);
     final permissionGranted = await _requestPermissions();
@@ -44,6 +45,7 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     });
   }
 
+  /// Asks for permission to use Bluetooth.
   Future<bool> _requestPermissions() async {
     final statuses = await [
       Permission.bluetoothScan,
@@ -52,6 +54,7 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     return statuses.values.every((status) => status.isGranted);
   }
 
+  /// Connects to the chosen printer and remembers it for next time.
   Future<void> _connect(BluetoothInfo device) async {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     setState(() => _connectingMac = device.macAdress);
@@ -71,6 +74,7 @@ class _PrinterSetupScreenState extends State<PrinterSetupScreen> {
     );
   }
 
+  /// Disconnects and forgets the saved printer.
   Future<void> _disconnect() async {
     await PrintBluetoothThermal.disconnect;
     final prefs = await SharedPreferences.getInstance();

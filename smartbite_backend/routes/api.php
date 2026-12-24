@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [ApiAuthController::class, 'login']);
 Route::post('/logout', [ApiAuthController::class, 'logout'])->middleware('auth:sanctum');
 
-Route::middleware(['auth:sanctum', 'user-status'])->group(function () {
+Route::middleware(['auth:sanctum', 'user-status', 'save-once'])->group(function () {
     // Waiter (ordering) and Kitchen Staff (availability screen) both read the menu.
     Route::get('/menu-items', [MenuItemController::class, 'apiIndex'])->middleware('role:Waiter,KitchenStaff');
 

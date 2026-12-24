@@ -6,8 +6,10 @@ use App\Models\QrPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+// Manages the QR code that customers scan to pay.
 class QrPaymentController extends Controller
 {
+    // Shows the QR Payment page to the manager.
     public function show()
     {
         $qrPayment = QrPayment::first();
@@ -15,6 +17,7 @@ class QrPaymentController extends Controller
         return view('QrCode.QrCode', compact('qrPayment'));
     }
 
+    // Saves the uploaded QR image. There is only one, so a new image replaces the old one.
     public function store(Request $request)
     {
         $validated = $request->validate([

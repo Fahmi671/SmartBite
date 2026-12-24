@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
+// Links a menu item to a modifier it offers.
 class MenuItemModifier extends Pivot
 {
     protected $table = 'MenuItemModifier';

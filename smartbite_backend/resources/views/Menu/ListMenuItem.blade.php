@@ -147,18 +147,6 @@
             background-color: #14532d;
         }
 
-        .item-filter {
-            padding: 10px 16px;
-            border: 1px solid var(--border-light);
-            border-radius: 10px;
-            background-color: var(--white);
-            font-family: 'Inter',sans-serif;
-            font-size: 0.95rem;
-            color: var(--text-main);
-            outline: none;
-            cursor: pointer;
-            min-width: 200px;
-        }
 
         /* Table Styles */
         .menu-table {

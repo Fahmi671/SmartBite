@@ -535,6 +535,17 @@
                                 @endforeach
                             </tbody>
                         </table>
+                        @if ($orderHistory->hasPages())
+                            <div style="display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:16px;">
+                                <span>Page {{ $orderHistory->currentPage() }} of {{ $orderHistory->lastPage() }} ({{ number_format($orderHistory->total()) }} orders)</span>
+                                @if (! $orderHistory->onFirstPage())
+                                    <a class="btn-choose" style="text-decoration:none;" href="{{ $orderHistory->previousPageUrl() }}">Previous</a>
+                                @endif
+                                @if ($orderHistory->hasMorePages())
+                                    <a class="btn-choose" style="text-decoration:none;" href="{{ $orderHistory->nextPageUrl() }}">Next</a>
+                                @endif
+                            </div>
+                        @endif
                     @endif
                 </div>
             </div>
@@ -681,6 +692,7 @@
             const start = document.getElementById('rangeStart').value;
             const end = document.getElementById('rangeEnd').value;
 
+            params.delete('history_page'); // new filters start at page 1
             params.set('category', category);
             params.set('view', document.getElementById('viewSelector').value);
             if (waiterId) { params.set('waiter_id', waiterId); } else { params.delete('waiter_id'); }

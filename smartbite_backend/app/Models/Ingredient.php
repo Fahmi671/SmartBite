@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// An ingredient in the kitchen, with its unit and minimum trigger.
 class Ingredient extends Model
 {
     protected $table = 'Ingredient';

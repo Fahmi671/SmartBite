@@ -6,8 +6,10 @@ use App\Models\Category;
 use App\Support\Ids;
 use Illuminate\Http\Request;
 
+// Manages menu categories and ingredient categories. Both use the same pages; "type" says which one is open.
 class CategoryController extends Controller
 {
+    // Shows the category list.
     public function index(Request $request)
     {
         $type = $request->query('type', 'menu') === 'inventory' ? 'inventory' : 'menu';
@@ -25,6 +27,7 @@ class CategoryController extends Controller
         ]);
     }
 
+    // Shows the Add Category page.
     public function create(Request $request)
     {
         $type = $request->query('type', 'menu') === 'inventory' ? 'inventory' : 'menu';
@@ -38,6 +41,7 @@ class CategoryController extends Controller
         ]);
     }
 
+    // Saves a new category.
     public function store(Request $request)
     {
         $type = $request->input('type', 'menu') === 'inventory' ? 'inventory' : 'menu';
@@ -58,6 +62,7 @@ class CategoryController extends Controller
         return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Added');
     }
 
+    // Shows the Edit Category page.
     public function edit(string $id)
     {
         $category = Category::findOrFail($id);
@@ -72,6 +77,7 @@ class CategoryController extends Controller
         ]);
     }
 
+    // Saves the new category name.
     public function update(Request $request, string $id)
     {
         $category = Category::findOrFail($id);
@@ -91,6 +97,7 @@ class CategoryController extends Controller
         return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Edited');
     }
 
+    // Deletes a category, but only when no item uses it.
     public function destroy(string $id)
     {
         $category = Category::findOrFail($id);
@@ -105,11 +112,13 @@ class CategoryController extends Controller
         return redirect("/menu/categories?type={$type}")->with('success', 'Successfully Deleted');
     }
 
+    // Turns the type in the page address into the value saved in the database.
     private function categoryType(string $type): string
     {
         return $type === 'inventory' ? 'Ingredient' : 'MenuItem';
     }
 
+    // Checks if the name is already used, ignoring capital letters.
     private function nameTaken(string $categoryType, string $name): bool
     {
         return Category::where('CategoryType', $categoryType)

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// An extra choice for a menu item that can change its price.
 class Modifier extends Model
 {
     protected $table = 'Modifier';

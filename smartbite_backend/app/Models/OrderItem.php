@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// One menu item in an order, with its quantity and subtotal.
 class OrderItem extends Model
 {
     protected $table = 'OrderItem';

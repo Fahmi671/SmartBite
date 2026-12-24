@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 /** Service runs past midnight, so anything before 2 AM belongs to the day before. Saved dates keep the real clock time. */
 class WorkingDay
 {
+    // Today's working day.
     public static function today(): Carbon
     {
         return now()->subHours(2)->startOfDay();

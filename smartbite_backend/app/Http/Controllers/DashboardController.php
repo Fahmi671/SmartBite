@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Support\IngredientStock;
 use App\Support\WorkingDay;
 
+// The manager's home page.
 class DashboardController extends Controller
 {
+    // Shows today's sales, low stock, active staff and open orders.
     public function index()
     {
         $todaysPayments = Payment::where(WorkingDay::column('Payment'), WorkingDay::today()->toDateString())->get();
@@ -18,6 +20,7 @@ class DashboardController extends Controller
         $todaysTransactionCount = $todaysPayments->count();
 
         $levels = IngredientStock::currentLevels();
+        // Count the ingredients that are below their minimum trigger.
         $lowStockCount = Ingredient::get()->filter(function ($ingredient) use ($levels) {
             $stock = $levels->get($ingredient->Ingredient_ID);
 

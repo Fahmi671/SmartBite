@@ -7,6 +7,7 @@ import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 import 'package:smartbite_waiter/widgets/kitchen_ticket_dialog.dart';
 
+/// One order: view it, change its items, reprint the ticket, or go to payment.
 class OrderDetailScreen extends StatefulWidget {
   final String orderId;
 
@@ -36,6 +37,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _load();
   }
 
+  /// Loads the order, the menu and what was already paid.
   Future<void> _load() async {
     if (!mounted) return;
     setState(() {
@@ -97,6 +99,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  /// The colour for each order status.
   Color _orderStatusColor(String status) {
     switch (status) {
       case 'Paid':
@@ -119,6 +122,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
+  /// Finds the menu item of an order item, or null if it is not on the menu.
   Map<String, dynamic>? _menuItemFor(String menuItemId) {
     for (final m in _menuItems) {
       if (m['MenuItem_ID'] == menuItemId) return m;
@@ -126,6 +130,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return null;
   }
 
+  /// Opens the sheet to change the quantity, modifiers and remark of an item.
   void _editItem(int index) {
     final orderItem = _items[index];
     final menuItem = _menuItemFor(orderItem['menuItemId'] as String);
@@ -154,6 +159,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  /// Puts the change on the screen. It is sent to the server only with SAVE CHANGES.
   void _saveItemEdit(int index, int quantity, List<String> modifierIds, String remark) {
     final item = _items[index];
     final menuItem = _menuItemFor(item['menuItemId'] as String);
@@ -178,6 +184,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
   }
 
+  /// Takes an item off the screen. It is removed on the server only with SAVE CHANGES.
   void _removeItem(int index) {
     setState(() {
       final item = _items.removeAt(index);
@@ -185,6 +192,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
   }
 
+  /// Adds the items chosen on the menu screen to this order.
   void _addItems(List<Map<String, dynamic>> cartItems) {
     setState(() {
       for (final cartItem in cartItems) {
@@ -206,6 +214,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
   }
 
+  /// Asks the waiter to confirm. Returns true when they agree.
   Future<bool> _confirm(String title, String message, String confirmLabel) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -293,6 +302,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return (job['Items'] as List).cast<Map<String, dynamic>>();
   }
 
+  /// Sends the whole order to the kitchen printer again.
   Future<void> _reprintTicket() async {
     final subtitle = buildTicketInfo(
       orderId: widget.orderId,
@@ -364,6 +374,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return ApiClient.decode(response);
   }
 
+  /// Lists every payment of a split bill, so the waiter can open the right receipt.
   void _showPaymentHistory(List<Map<String, dynamic>> payments) {
     showModalBottomSheet(
       context: context,

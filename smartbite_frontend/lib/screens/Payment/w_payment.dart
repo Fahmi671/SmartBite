@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/screens/Payment/w_payment_confirmation.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// The waiter chooses cash or QR, and whether to split the bill.
 class PaymentScreen extends StatefulWidget {
   final Map<String, dynamic> order;
 
@@ -22,6 +23,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     _initQuantities();
   }
 
+  /// Starts with no items chosen for the split bill.
   void _initQuantities() {
     final items = widget.order['itemsList'] as List? ?? [];
     for (final item in items) {
@@ -29,6 +31,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  /// Adds up the price of the items chosen for the split bill.
   double _calculateSplitAmount() {
     double total = 0.0;
     final items = widget.order['itemsList'] as List? ?? [];
@@ -45,6 +48,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return total;
   }
 
+  /// The chosen items with the quantity and price to pay now.
   List<Map<String, dynamic>> _getSelectedItemsList() {
     List<Map<String, dynamic>> selectedList = [];
     final items = widget.order['itemsList'] as List? ?? [];
@@ -64,6 +68,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return selectedList;
   }
 
+  /// Opens the confirmation screen with the amount to pay.
   void _goToConfirmation() {
     double amountToPay = _isSplitPayment
         ? _calculateSplitAmount()
@@ -289,7 +294,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Total for selected items:'),
+                        const Expanded(child: Text('Total for selected items:')),
                         Text(
                           'RM ${_calculateSplitAmount().toStringAsFixed(2)}',
                           style: const TextStyle(
@@ -356,6 +361,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  /// The Cash or QR button.
   Widget _buildMethodOption(String title, IconData icon) {
     final isSelected = _paymentMethod == title;
 

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+// Login and logout for the manager website.
 class AuthController extends Controller
 {
+    // Only an active manager with the correct password can enter.
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -33,6 +35,7 @@ class AuthController extends Controller
         return redirect('/dashboard');
     }
 
+    // Ends the session and returns to the login page.
     public function logout(Request $request)
     {
         Auth::logout();

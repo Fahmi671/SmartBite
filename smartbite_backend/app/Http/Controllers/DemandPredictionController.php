@@ -11,15 +11,19 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
+// Predicts how much of each ingredient will be used, and how much to buy.
 class DemandPredictionController extends Controller
 {
     // XGBoost is used once an ingredient has this much history. Before that: its 7-day average.
     private const MONTHS_FOR_XGBOOST = 3;
 
+    // How many days ahead the manager can choose.
     private const MAX_DAYS_AHEAD = 14;
 
+    // Shows the Demand Prediction page.
     public function index()
     {
         return view('Prediction.DemandPrediction', [
@@ -60,6 +64,7 @@ class DemandPredictionController extends Controller
             $predicted = round($xgboost ?? ($days->take(-7)->avg('quantity') ?? 0) * $operations, 2);
             $minimum = (float) $ingredient->MinimumTrigger;
             $stock = $levels->get($id);
+            // Buy enough for the predicted usage and still have the minimum left over.
             $buy = max(round($predicted + $minimum - ($stock ?? 0), 2), 0);
 
             return [
@@ -96,6 +101,7 @@ class DemandPredictionController extends Controller
         return $isClosed ? $today->addDay() : $today;
     }
 
+    // The latest date the manager can choose.
     private function lastAllowedDate(): string
     {
         return IngredientStock::workingDay()->addDays(self::MAX_DAYS_AHEAD)->toDateString();
@@ -120,6 +126,7 @@ class DemandPredictionController extends Controller
             ->groupBy('ingredient_id');
     }
 
+    // True when the ingredient has at least 3 months of usage.
     private function hasEnoughHistory(Collection $days): bool
     {
         return $days->first()['date'] <= $this->monthsBefore($days->last()['date']);
@@ -133,6 +140,7 @@ class DemandPredictionController extends Controller
         return $recent->where('quantity', '>', 0)->count() < $recent->count() / 2;
     }
 
+    // The date 3 months before the given date.
     private function monthsBefore(string $date): string
     {
         return Carbon::parse($date)->subMonthsNoOverflow(self::MONTHS_FOR_XGBOOST)->toDateString();
@@ -159,17 +167,25 @@ class DemandPredictionController extends Controller
         }
     }
 
+    // Saves every prediction in the DemandPrediction table.
+    // Predicting the same target date again on the same day replaces the earlier rows.
     private function save(Collection $results, string $targetDate): void
     {
         $ids = Ids::makeMany('demand_prediction_id_seq', 'PRD', 5, $results->count());
 
-        DemandPrediction::insert($results->values()->map(fn ($row, $i) => [
+        $today = now()->toDateString();
+        $rows = $results->values()->map(fn ($row, $i) => [
             'Prediction_ID' => $ids[$i],
             'Ingredient_ID' => $row['Ingredient_ID'],
-            'PredictionDate' => now()->toDateString(),
+            'PredictionDate' => $today,
             'TargetDate' => $targetDate,
             'PredictedQuantity' => $row['PredictedQuantity'],
             'RecommendedPurchaseAmount' => $row['RecommendedPurchaseAmount'],
-        ])->all());
+        ])->all();
+
+        DB::transaction(function () use ($rows, $today, $targetDate) {
+            DemandPrediction::where('PredictionDate', $today)->where('TargetDate', $targetDate)->delete();
+            DemandPrediction::insert($rows);
+        });
     }
 }

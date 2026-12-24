@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Extra details of a kitchen staff account: the station.
 class KitchenStaff extends Model
 {
     protected $table = 'KitchenStaff';

@@ -4,6 +4,7 @@ import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 import 'package:smartbite_waiter/widgets/kitchen_ticket_dialog.dart';
 
+/// The waiter checks the cart here, then sends the order to the kitchen.
 class CartScreen extends StatefulWidget {
   final List<Map<String, dynamic>> cartItems;
   final bool isAddingToExisting;
@@ -25,6 +26,7 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   bool _submitting = false;
 
+  /// Saves the new order on the server.
   Future<Map<String, dynamic>> _createOrder({
     required String orderType,
     int? tableNumber,
@@ -38,6 +40,7 @@ class _CartScreenState extends State<CartScreen> {
     return ApiClient.decode(response);
   }
 
+  /// Sends the kitchen ticket to the print queue.
   Future<List<Map<String, dynamic>>> _queuePrintJob(
     String orderId, {
     required String jobType,
@@ -56,6 +59,7 @@ class _CartScreenState extends State<CartScreen> {
     return (job['Items'] as List).cast<Map<String, dynamic>>();
   }
 
+  /// Changes or removes an item in the cart.
   void _editItem(int index) {
     final itemData = widget.cartItems[index];
     final menuItem = itemData['item'] as Map<String, dynamic>;
@@ -107,6 +111,7 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  /// Saves the order, sends the kitchen ticket, then returns to the home screen.
   Future<void> _submitOrder() async {
     // Guards against double-submit.
     if (_submitting) return;
@@ -351,12 +356,14 @@ class _CartScreenState extends State<CartScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Total Amount',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey,
+                        const Expanded(
+                          child: Text(
+                            'Total Amount',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey,
+                            ),
                           ),
                         ),
                         Text(

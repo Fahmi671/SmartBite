@@ -122,12 +122,6 @@
             padding: 24px;
             border: 1px solid var(--border-light);
         }
-        .card-title {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-bottom: 24px;
-            color: var(--text-main);
-        }
     </style>
 </head>
 <body>

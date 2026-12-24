@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// A food or drink on the menu.
 class MenuItem extends Model
 {
     protected $table = 'MenuItem';

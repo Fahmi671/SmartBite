@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Records the daily stock counts for the kitchen staff app.
 class StockController extends Controller
 {
     // Returns per-ingredient stock data for the Kitchen Staff stock hub.
@@ -55,7 +56,7 @@ class StockController extends Controller
         return response()->json($ingredients);
     }
 
-    // Bulk-saves today's Opening quantities.
+    // Saves today's opening count of every ingredient.
     public function saveOpening(Request $request)
     {
         $validated = $request->validate([
@@ -71,8 +72,7 @@ class StockController extends Controller
         $today = IngredientStock::workingDay()->toDateString();
         $now = now();
 
-        // Replace today's Opening rows in one delete + one bulk insert. The old
-        // per-entry SELECT-then-write loop cost a full round trip per ingredient.
+        // Saving again replaces today's opening counts, so there is only one per ingredient.
         IngredientStock::recordChange($ids, $today, function () use ($ids, $entries, $today, $now) {
             StockHistoryLog::whereIn('Ingredient_ID', $ids)
                 ->where('LogType', 'Opening')
@@ -107,7 +107,7 @@ class StockController extends Controller
         return response()->json(['message' => 'Restock logged.']);
     }
 
-    // Bulk-saves Closing quantities and computes derived consumption.
+    // Saves today's closing count of every ingredient, and works out how much was used.
     public function saveClosing(Request $request)
     {
         $validated = $request->validate([
@@ -123,8 +123,7 @@ class StockController extends Controller
         $today = IngredientStock::workingDay()->toDateString();
 
         return IngredientStock::recordChange($ids, $today, function () use ($entries, $ids, $today) {
-            // One query for every Opening/Restock row and one for every Waste row,
-            // instead of three queries per ingredient inside the loop.
+            // Get today's opening, restock and waste of every ingredient.
             $opening = [];
             $restock = [];
             $logs = StockHistoryLog::whereIn('Ingredient_ID', $ids)
@@ -175,6 +174,7 @@ class StockController extends Controller
                     ], 422);
                 }
 
+                // Used today = opening + restock - closing - waste.
                 $consumption[$ingredientId] = round($openingQty + $restockQty - $closing - $wasteQty, 2);
                 $rows[] = [
                     'StockLog_ID' => null,
@@ -202,6 +202,7 @@ class StockController extends Controller
         });
     }
 
+    // Saves one stock entry with the current date and time.
     private function createLog(string $ingredientId, string $logType, float $quantity): void
     {
         $today = now();

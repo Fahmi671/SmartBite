@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// One record of a wasted ingredient and the reason.
 class WasteLog extends Model
 {
     protected $table = 'WasteLog';

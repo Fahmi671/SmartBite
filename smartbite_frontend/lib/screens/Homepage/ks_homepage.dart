@@ -11,6 +11,7 @@ import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Home screen for kitchen staff. It also keeps the kitchen tickets printing.
 class KitchenHomeScreen extends StatefulWidget {
   const KitchenHomeScreen({super.key});
 
@@ -41,6 +42,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     super.dispose();
   }
 
+  /// Prints in the background. If that cannot start, tickets print only while this screen is open.
   Future<void> _startInBackground() async {
     FlutterForegroundTask.addTaskDataCallback(_onServiceData);
     final started = await BackgroundPrinting.start();
@@ -49,6 +51,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     _printFromThisScreen();
   }
 
+  /// Checks for new tickets every few seconds while this screen is open.
   void _printFromThisScreen() {
     _printPollTimer = Timer.periodic(pollEvery, (_) async {
       final status = await _poller.poll();
@@ -56,8 +59,10 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     });
   }
 
+  /// Receives the printing status from the background service.
   void _onServiceData(Object data) => _showStatus(PrintStatus.fromMap(data as Map));
 
+  /// Shows what was printed and how many tickets are still waiting.
   void _showStatus(PrintStatus status) {
     if (!mounted) return;
     if (status.signedOut) {
@@ -76,6 +81,7 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
     }
   }
 
+  /// Stops printing, logs out and returns to the login screen.
   Future<void> _logOut({String? message}) async {
     _printPollTimer?.cancel();
     final navigator = Navigator.of(context);
@@ -119,45 +125,48 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Happy Working,',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        ApiClient.greetingName,
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Kitchen Staff',
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Happy Working,',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 16,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          ApiClient.greetingName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 28,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Kitchen Staff',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
                   Container(
                     margin: const EdgeInsets.only(right: 8),
                     decoration: BoxDecoration(
@@ -256,39 +265,42 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                               ),
                             ],
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.restaurant_menu,
+                                    size: 36,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.restaurant_menu,
-                                  size: 36,
-                                  color: Colors.white,
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Menu Availability',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Menu Availability',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'View menu items and toggle availability',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.white70,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'View menu items and toggle availability',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.white70,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -321,39 +333,42 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                               ),
                             ],
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.surfaceTint,
-                                  shape: BoxShape.circle,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.surfaceTint,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.inventory_2_outlined,
+                                    size: 36,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.inventory_2_outlined,
-                                  size: 36,
-                                  color: AppColors.primary,
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Ingredient Stock',
+                                  style: TextStyle(
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Ingredient Stock',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textPrimary,
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Opening, closing, restock and waste',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Opening, closing, restock and waste',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

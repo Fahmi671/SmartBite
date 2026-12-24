@@ -7,6 +7,7 @@ import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Login screen for waiters and kitchen staff.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -27,6 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Sends the login to the server. Returns an error message, or null when it worked.
   Future<String?> _login(String userId, String password) async {
     final response = await ApiClient.post('/login', {'user_id': userId, 'password': password});
     final body = jsonDecode(response.body) as Map<String, dynamic>;
@@ -42,6 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return null; // no error
   }
 
+  /// Logs in, then opens the home screen of the chosen role.
   Future<void> _handleLogin() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
@@ -86,6 +89,36 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// Lets staff type the address of the PC again when it changes, without installing the app again.
+  Future<void> _editServerAddress() async {
+    var typed = ApiConfig.host;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Server address'),
+        content: TextFormField(
+          initialValue: typed,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            hintText: '10.220.48.199',
+            helperText: 'The IPv4 Address of the PC',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (value) => typed = value,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('SAVE')),
+        ],
+      ),
+    );
+    if (save != true) return;
+    await ApiConfig.save(typed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Server address: ${ApiConfig.host}')));
   }
 
   @override
@@ -167,6 +200,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 )
                               : const Text('LOGIN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _isLoading ? null : _editServerAddress,
+                        child: const Text('Server address'),
                       ),
                     ],
                   ),

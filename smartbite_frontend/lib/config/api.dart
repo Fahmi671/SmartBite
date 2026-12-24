@@ -1,14 +1,40 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+/// The address of the backend.
 class ApiConfig {
   ApiConfig._();
 
-  // Address of the PC running the backend. It changes with the network; override with
-  // flutter run --dart-define=API_HOST=http://<pc-ip>:8000
-  static const String host = String.fromEnvironment('API_HOST', defaultValue: 'http://10.255.142.199:8000');
-  static const String baseUrl = '$host/api';
+  // Used until staff save another address with "Server address" on the login screen.
+  static const _builtIn = String.fromEnvironment('API_HOST', defaultValue: 'http://10.220.48.199:8000');
+  static const _prefsKey = 'server_address';
+
+  static String host = _builtIn;
+  static String get baseUrl => '$host/api';
+
+  /// Reads the saved address. The kitchen printing service needs this too, because it runs on its own.
+  static Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    host = prefs.getString(_prefsKey) ?? _builtIn;
+  }
+
+  /// Saves the address typed by staff. Blank goes back to the built-in one.
+  static Future<void> save(String typed) async {
+    final address = typed.trim().replaceFirst(RegExp(r'/+$'), '');
+    final prefs = await SharedPreferences.getInstance();
+    if (address.isEmpty) {
+      await prefs.remove(_prefsKey);
+      host = _builtIn;
+      return;
+    }
+    // A PC address such as 10.220.48.199 is enough: the rest is added here.
+    host = address.contains('://') ? address : 'http://$address${address.contains(':') ? '' : ':8000'}';
+    await prefs.setString(_prefsKey, host);
+  }
 }
 
 // Thrown by ApiClient.decode/decodeList on a non-2xx backend response.
@@ -29,6 +55,7 @@ class ApiClient {
   static String? userName;
   static String? employmentType; // Full-Time or Part-Time, waiters only
 
+  /// The staff member's own name, without the "bin" or "binti" part.
   static String get greetingName {
     final name = userName?.trim() ?? '';
     if (name.isEmpty) return 'Staff';
@@ -41,6 +68,7 @@ class ApiClient {
     _token = token;
   }
 
+  /// Logs out on the server and forgets the login on this phone.
   static Future<void> logout() async {
     if (_token != null) {
       try {
@@ -64,6 +92,7 @@ class ApiClient {
     return body;
   }
 
+  /// The same as decode, for a response that is a list.
   static List<dynamic> decodeList(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final body = response.body.isEmpty ? {} : jsonDecode(response.body) as Map<String, dynamic>;
@@ -96,19 +125,28 @@ class ApiClient {
     return _send(http.get(Uri.parse('${ApiConfig.baseUrl}$path'), headers: _headers));
   }
 
-  static Future<http.Response> post(String path, [Map<String, dynamic>? body]) {
-    return _send(http.post(
-      Uri.parse('${ApiConfig.baseUrl}$path'),
-      headers: _headers,
-      body: body == null ? null : jsonEncode(body),
-    ));
-  }
+  static Future<http.Response> post(String path, [Map<String, dynamic>? body]) => _save(http.post, path, body);
 
-  static Future<http.Response> patch(String path, [Map<String, dynamic>? body]) {
-    return _send(http.patch(
+  static Future<http.Response> patch(String path, [Map<String, dynamic>? body]) => _save(http.patch, path, body);
+
+  // The ids of saves that got no answer. Sending the same thing again uses the same id,
+  // so the server knows it is a repeat and does not save it twice (SaveOnce.php).
+  static final Map<String, String> _unanswered = {};
+
+  static Future<http.Response> _save(
+    Future<http.Response> Function(Uri url, {Map<String, String>? headers, Object? body}) send,
+    String path,
+    Map<String, dynamic>? body,
+  ) async {
+    final json = body == null ? null : jsonEncode(body);
+    final key = '$path $json';
+    final id = _unanswered[key] ??= '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1000000)}';
+    final response = await _send(send(
       Uri.parse('${ApiConfig.baseUrl}$path'),
-      headers: _headers,
-      body: body == null ? null : jsonEncode(body),
+      headers: {..._headers, 'X-Request-Id': id},
+      body: json,
     ));
+    if (response.statusCode < 500) _unanswered.remove(key);
+    return response;
   }
 }

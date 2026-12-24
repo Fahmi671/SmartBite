@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// All stock calculations: the current stock and the daily usage of each ingredient.
 class IngredientStock
 {
     /** The working day a StockHistoryLog row belongs to. LogDate/LogTime keep the real clock time. Same rule in export_from_db.py. */
@@ -20,12 +21,16 @@ class IngredientStock
         return WorkingDay::today();
     }
 
+    // The same rule, ready to use in a query.
     public static function workDate(): Expression
     {
         return DB::raw(self::WORK_DATE);
     }
 
-    /** Serialize changes per ingredient and reject inconsistent daily counts atomically. */
+    /**
+     * Saves a stock change, then checks that the day still adds up. If it does not, nothing is saved.
+     * The ingredients are locked while saving, so two people cannot change the same one at once.
+     */
     public static function recordChange(array $ids, string $date, Closure $save): mixed
     {
         return DB::transaction(function () use ($ids, $date, $save) {
@@ -50,7 +55,10 @@ class IngredientStock
         });
     }
 
-    /** A closing count includes that day's movements. Opening counts precede them. */
+    /**
+     * Current stock = the last count + restocks - waste after that count.
+     * A closing count already includes that day's restocks and waste. An opening count does not.
+     */
     public static function currentLevels(?string $ingredientId = null): Collection
     {
         $today = self::workingDay()->toDateString();
@@ -80,6 +88,8 @@ class IngredientStock
         ]);
     }
 
+    // Opening, restocks, closing, waste and usage (consumption) of each ingredient for each day.
+    // Usage = opening + restocks - closing - waste. It is empty when there is no closing count.
     public static function dailyTotals(string $start, string $end, ?string $ingredientId = null): Collection
     {
         $workDate = self::WORK_DATE;

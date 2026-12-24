@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// A kitchen ticket waiting to be printed, or already printed.
 class PrintJob extends Model
 {
     protected $table = 'PrintJob';

@@ -160,20 +160,11 @@
             background-color: #f6f9f1;
         }
 
-        .alert-text {
-            color: #ef4444;
-            font-weight: 600;
-        }
-
         .badge {
             padding: 4px 8px;
             border-radius: 12px;
             font-size: 0.75rem;
             font-weight: 600;
-        }
-        .badge-dry {
-            background-color: #fef08a;
-            color: #854d0e;
         }
         .badge-produce {
             background-color: #bbf7d0;

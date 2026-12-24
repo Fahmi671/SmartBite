@@ -11,8 +11,10 @@ use App\Support\IngredientStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+// Manages the ingredients on the manager's Inventory page.
 class IngredientController extends Controller
 {
+    // Shows every ingredient with its current stock and the stock record of the chosen date.
     public function index(Request $request)
     {
         $validated = $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:today']);
@@ -32,6 +34,7 @@ class IngredientController extends Controller
         return view('Inventory.ListIngredient', compact('ingredients', 'date', 'dailyTotals'));
     }
 
+    // Shows the Add Ingredient page.
     public function create()
     {
         $categories = Category::where('CategoryType', 'Ingredient')->orderBy('CategoryName')->get();
@@ -39,6 +42,7 @@ class IngredientController extends Controller
         return view('Inventory.AddIngredient', compact('categories'));
     }
 
+    // Saves a new ingredient and its first stock count.
     public function store(Request $request)
     {
         $validated = $this->validated($request, requireInitialStock: true);
@@ -63,6 +67,7 @@ class IngredientController extends Controller
         return redirect('/inventory')->with('success', 'Successfully Added');
     }
 
+    // Shows the Edit Ingredient page.
     public function edit(string $id)
     {
         $ingredient = Ingredient::findOrFail($id);
@@ -73,6 +78,7 @@ class IngredientController extends Controller
         return view('Inventory.EditIngredient', compact('ingredient', 'categories', 'currentStock'));
     }
 
+    // Saves the changes to an ingredient.
     public function update(Request $request, string $id)
     {
         $ingredient = Ingredient::findOrFail($id);
@@ -95,6 +101,7 @@ class IngredientController extends Controller
         return redirect('/inventory')->with('success', 'Successfully Edited');
     }
 
+    // Deletes an ingredient together with its predictions and stock counts.
     public function destroy(string $id)
     {
         DB::transaction(function () use ($id) {
@@ -106,6 +113,7 @@ class IngredientController extends Controller
         return redirect('/inventory')->with('success', 'Successfully Deleted');
     }
 
+    // Checks the form. The first stock count is only required when adding.
     private function validated(Request $request, bool $requireInitialStock): array
     {
         return $request->validate([
@@ -120,11 +128,13 @@ class IngredientController extends Controller
         ]);
     }
 
+    // Checks if the name is already used, ignoring capital letters.
     private function nameTaken(string $name): bool
     {
         return Ingredient::whereRaw('LOWER("IngredientName") = ?', [strtolower($name)])->exists();
     }
 
+    // Saves the first stock count as an Opening entry.
     private function saveFirstCount(string $ingredientId, float $quantity): void
     {
         StockHistoryLog::create([

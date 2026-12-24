@@ -17,9 +17,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Takes and changes orders for the waiter app. A waiter can only see their own orders.
 class OrderController extends Controller
 {
-    // Keep earlier open orders accessible so their remaining balance can be paid.
+    // Lists the waiter's orders of this working day. Older open orders stay in the list, so they can still be paid.
     public function index()
     {
         $anchor = now()->subHours(2);
@@ -42,6 +43,7 @@ class OrderController extends Controller
         ]));
     }
 
+    // Returns one order with its items.
     public function show(string $id)
     {
         $order = Order::where('Order_ID', $id)->where('Waiter_User_ID', Auth::id())->firstOrFail();
@@ -50,7 +52,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Basic Flow Step 9: submit a new order — status Open.
+     * Saves a new order with its items and modifiers. The order starts as Open.
      */
     public function store(Request $request)
     {
@@ -68,8 +70,7 @@ class OrderController extends Controller
 
         $items = $validated['items'];
 
-        // Batch every reference lookup. The old `exists` rules and
-        // createOrderItem() ran one query per line and per modifier.
+        // Get all the chosen menu items in one query, and stop if one does not exist.
         $menuItemIds = array_values(array_unique(array_column($items, 'menu_item_id')));
         $menuItems = MenuItem::whereIn('MenuItem_ID', $menuItemIds)->get()->keyBy('MenuItem_ID');
 
@@ -83,6 +84,7 @@ class OrderController extends Controller
             $this->assertAvailable($menuItem);
         }
 
+        // Do the same for the chosen modifiers.
         $modifierIds = array_values(array_unique(array_merge([], ...array_map(
             fn ($item) => $item['modifier_ids'] ?? [],
             $items
@@ -145,6 +147,7 @@ class OrderController extends Controller
             $total = 0.0;
             $modifierCursor = 0;
 
+            // Work out the price of each item, and prepare the rows to save.
             foreach ($items as $index => $item) {
                 $menuItem = $menuItems[$item['menu_item_id']];
                 $orderItemId = $orderItemIds[$index];
@@ -206,7 +209,7 @@ class OrderController extends Controller
     }
 
     /**
-     * A1: save every change the waiter made to an Open order, together with one kitchen ticket.
+     * Saves every change the waiter made to an Open order, together with one kitchen ticket.
      * All or nothing: if any change or the ticket fails, the order stays as it was.
      */
     public function saveChanges(Request $request, string $id)
@@ -241,6 +244,7 @@ class OrderController extends Controller
                 $this->assertPaymentsAreItemized($id);
             }
 
+            // Apply each change and prepare its line on the kitchen ticket.
             $added = $corrected = [];
             foreach ($add as $item) {
                 $added[] = $this->ticketLine($this->createOrderItem($id, $item), 'ADD-ON');
@@ -258,6 +262,7 @@ class OrderController extends Controller
             $this->recalculateTotal($id);
             $this->closeIfSettled($order);
 
+            // Choose the ticket title from what was changed.
             [$jobType, $title] = match (true) {
                 $order->OrderStatus === 'Cancelled' => ['Correction', 'ORDER CANCELLED'],
                 $added && $corrected => ['Update', 'ORDER UPDATE'],
@@ -284,6 +289,7 @@ class OrderController extends Controller
         });
     }
 
+    // Stops when the order is already paid or cancelled.
     private function assertOpen(Order $order): void
     {
         if ($order->OrderStatus !== 'Open') {
@@ -291,6 +297,7 @@ class OrderController extends Controller
         }
     }
 
+    // Stops when the kitchen marked the item as unavailable.
     private function assertAvailable(MenuItem $menuItem): void
     {
         if (! $menuItem->IsAvailable) {
@@ -298,6 +305,7 @@ class OrderController extends Controller
         }
     }
 
+    // Finds an item of the order, and stops if it was already paid.
     private function unpaidItem(string $orderId, string $itemId): OrderItem
     {
         $orderItem = OrderItem::where('Order_ID', $orderId)->where('OrderItem_ID', $itemId)->firstOrFail();
@@ -306,6 +314,7 @@ class OrderController extends Controller
         return $orderItem;
     }
 
+    // Saves the new quantity, modifiers and remark of an item.
     private function changeOrderItem(OrderItem $orderItem, array $change): void
     {
         $menuItem = MenuItem::findOrFail($orderItem->MenuItem_ID);
@@ -323,6 +332,7 @@ class OrderController extends Controller
         ]);
     }
 
+    // Deletes an item together with its modifiers.
     private function deleteOrderItem(OrderItem $orderItem): void
     {
         OrderItemModifier::where('OrderItem_ID', $orderItem->OrderItem_ID)->delete();
@@ -342,6 +352,7 @@ class OrderController extends Controller
         }
     }
 
+    // One line on the kitchen ticket. The label is ADD-ON, UPDATE or CANCEL.
     private function ticketLine(OrderItem $orderItem, string $label): array
     {
         $item = $this->orderItemWithModifiers($orderItem);
@@ -356,6 +367,7 @@ class OrderController extends Controller
         ];
     }
 
+    // Stops when the item is already part of a payment.
     private function assertUnpaidItem(OrderItem $item): void
     {
         if (PaymentItem::where('OrderItem_ID', $item->OrderItem_ID)->exists()) {
@@ -363,6 +375,7 @@ class OrderController extends Controller
         }
     }
 
+    // Stops when an earlier payment does not say which items it paid for.
     private function assertPaymentsAreItemized(string $orderId): void
     {
         $paymentIds = DB::table('Payment')->where('Order_ID', $orderId)->pluck('Payment_ID');
@@ -372,6 +385,7 @@ class OrderController extends Controller
         }
     }
 
+    // The order and all its items, in the format the app needs.
     private function orderWithItems(Order $order): array
     {
         $items = OrderItem::with(['menuItem.category', 'orderItemModifiers.modifier'])->where('Order_ID', $order->Order_ID)->get();
@@ -382,6 +396,7 @@ class OrderController extends Controller
         ];
     }
 
+    // One item with its name, category and modifiers, in the format the app needs.
     private function orderItemWithModifiers(OrderItem $orderItem): array
     {
         // Eager-load relations if not already loaded.
@@ -403,6 +418,7 @@ class OrderController extends Controller
         ];
     }
 
+    // Adds one item to an order that already exists.
     private function createOrderItem(string $orderId, array $item): OrderItem
     {
         $orderItemId = Ids::make('order_item_id_seq', 'OIT', 5);
@@ -460,6 +476,7 @@ class OrderController extends Controller
         return max($unitPrice, 0) * $quantity;
     }
 
+    // Adds up the items again and saves the new order total.
     private function recalculateTotal(string $orderId): void
     {
         $total = OrderItem::where('Order_ID', $orderId)->sum('Subtotal');

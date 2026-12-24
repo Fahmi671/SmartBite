@@ -7,6 +7,7 @@ import json
 import os
 import urllib.parse
 import urllib.request
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -33,8 +34,9 @@ FEATURES = [
     "usage_7_days_ago",
     "usage_14_days_ago",
     "average_last_7_days",
-    "spread_last_7_days",
 ]
+
+HOLIDAY_FOLDER = Path(__file__).parent  # holidays_2026.json and so on, used when the online calendar is down
 
 _holidays: dict[int, set[str]] = {}  # remembered per year, so the calendar is asked only once
 
@@ -42,6 +44,7 @@ _holidays: dict[int, set[str]] = {}  # remembered per year, so the calendar is a
 def public_holidays(year: int) -> set[str]:
     """Returns the public holidays in our state for one year, as "YYYY-MM-DD"."""
     if year not in _holidays:
+        saved = HOLIDAY_FOLDER / f"holidays_{year}.json"
         query = urllib.parse.urlencode({"api_key": os.environ.get("CALENDARIFIC_API_KEY", ""), "country": "MY", "year": year})
         request = urllib.request.Request(
             f"https://calendarific.com/api/v2/holidays?{query}", headers={"User-Agent": "Mozilla/5.0"}
@@ -49,11 +52,21 @@ def public_holidays(year: int) -> set[str]:
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
                 days = json.load(response)["response"]["holidays"]
-            _holidays[year] = {day["date"]["iso"][:10] for day in days if _is_our_holiday(day)}
+            holidays = {day["date"]["iso"][:10] for day in days if _is_our_holiday(day)}
+            if not holidays:
+                raise ValueError("empty calendar")
         except (OSError, ValueError, KeyError, TypeError) as error:
-            # Not remembered, so the next call tries again. The error text is not printed: it can contain the key.
-            print(f"WARNING: no holiday calendar for {year} ({type(error).__name__}), so no day counts as a holiday.")
-            return set()
+            # The error text is not printed: it can contain the key.
+            if not saved.exists():
+                # Not remembered, so the next call tries again.
+                print(f"WARNING: no holiday calendar for {year} ({type(error).__name__}), so no day counts as a holiday.")
+                return set()
+            print(f"Holiday calendar is down ({type(error).__name__}). Using the saved {saved.name}.")
+            holidays = set(json.loads(saved.read_text()))
+        else:
+            with suppress(OSError):  # a file that cannot be saved must not stop the prediction
+                saved.write_text(json.dumps(sorted(holidays), indent=2))
+        _holidays[year] = holidays
     return _holidays[year]
 
 
@@ -110,16 +123,15 @@ def add_features(usage: pd.DataFrame) -> pd.DataFrame:
 
     quantity = df.groupby("ingredient_id")["quantity"]
 
-    def previous(days: int, minimum: int, measure: str) -> pd.Series:
-        return quantity.transform(lambda q: q.shift(1).rolling(days, min_periods=minimum).agg(measure))
+    def previous_average(days: int, minimum: int) -> pd.Series:
+        return quantity.transform(lambda q: q.shift(1).rolling(days, min_periods=minimum).mean())
 
-    df["normal_usage"] = previous(NORMAL_DAYS, MIN_DAYS, "mean")
+    df["normal_usage"] = previous_average(NORMAL_DAYS, MIN_DAYS)
     normal = df["normal_usage"].where(df["normal_usage"] > 0)  # never used = no comparison possible
     df["usage_1_day_ago"] = quantity.shift(1) / normal
     df["usage_7_days_ago"] = quantity.shift(7) / normal
     df["usage_14_days_ago"] = quantity.shift(14) / normal
-    df["average_last_7_days"] = previous(7, 7, "mean") / normal
-    df["spread_last_7_days"] = previous(7, 7, "std") / normal
+    df["average_last_7_days"] = previous_average(7, 7) / normal
 
     # The middle usage of each weekday, pulled towards normal (1) while there are only a few of that weekday.
     for day, column in enumerate(WEEKDAY_COLUMNS):

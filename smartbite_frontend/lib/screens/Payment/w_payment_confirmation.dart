@@ -4,6 +4,7 @@ import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Last step of a payment: enter the cash received, or show the QR code.
 class PaymentConfirmationScreen extends StatefulWidget {
   final Map<String, dynamic> order;
   final String paymentMethod;
@@ -34,6 +35,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
     if (widget.paymentMethod != 'Cash') _qrImage = _fetchQrImage();
   }
 
+  /// Gets the address of the QR image the manager uploaded.
   Future<String?> _fetchQrImage() async {
     final response = await ApiClient.get('/qr-payment');
     return ApiClient.decode(response)['QRImage'] as String?;
@@ -45,6 +47,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
     super.dispose();
   }
 
+  /// Works out the change while the waiter types the cash received.
   void _calculateChange(String value) {
     if (value.isEmpty) {
       setState(() => _change = 0.0);
@@ -57,6 +60,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
     });
   }
 
+  /// Checks the cash, saves the payment, then opens the receipt.
   Future<void> _completePayment() async {
     // Guards against double-tap firing this twice.
     if (_submitting) return;
@@ -110,6 +114,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
     }
   }
 
+  /// Sends the payment to the server.
   Future<Map<String, dynamic>> _recordPayment(
     String orderId, {
     required String paymentMethod,
@@ -144,9 +149,11 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Total Due',
-                  style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    'Total Due',
+                    style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 Text(
                   'RM ${(widget.amountToPay ?? widget.order['total']).toStringAsFixed(2)}',
@@ -169,7 +176,7 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _cashController,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: _calculateChange,
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
@@ -194,9 +201,11 @@ class _PaymentConfirmationScreenState extends State<PaymentConfirmationScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Change Due',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    'Change Due',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 Text(
                   'RM ${_change < 0 ? '0.00' : _change.toStringAsFixed(2)}',

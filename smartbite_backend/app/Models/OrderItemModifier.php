@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// A modifier chosen for an item in an order, with its price at that time.
 class OrderItemModifier extends Model
 {
     protected $table = 'OrderItemModifier';

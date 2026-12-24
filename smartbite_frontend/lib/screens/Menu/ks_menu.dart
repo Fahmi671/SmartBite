@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Kitchen staff mark menu items as available or unavailable.
 class MenuAvailabilityScreen extends StatefulWidget {
   const MenuAvailabilityScreen({super.key});
 
@@ -26,11 +27,13 @@ class _MenuAvailabilityScreenState extends State<MenuAvailabilityScreen> {
     return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
+  /// Changes the availability of one item on the server.
   Future<void> _toggleMenuItemAvailability(String menuItemId) async {
     final response = await ApiClient.patch('/menu-items/$menuItemId/toggle-availability');
     ApiClient.decode(response);
   }
 
+  /// Loads the menu items for the list.
   Future<List<Map<String, dynamic>>> _load() async {
     final raw = await _fetchMenuItems();
     _menuItems = raw.map((item) => {
@@ -42,11 +45,13 @@ class _MenuAvailabilityScreenState extends State<MenuAvailabilityScreen> {
     return _menuItems;
   }
 
+  /// The categories used in the menu, with "All" first.
   List<String> get _categories => [
         'All',
         ..._menuItems.map((item) => item['category'] as String).toSet(),
       ];
 
+  /// Changes the switch at once, and changes it back if the server refuses.
   Future<void> _toggleAvailability(Map<String, dynamic> item) async {
     // Guard against double-tapping the same item.
     final id = item['id'] as String;

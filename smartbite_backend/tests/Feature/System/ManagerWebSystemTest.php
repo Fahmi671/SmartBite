@@ -635,4 +635,23 @@ class ManagerWebSystemTest extends SystemTestCase
 
         $this->assertSame(0, DB::table('QRPayment')->count());
     }
+
+    public function test_analytics_corrects_swapped_dates_and_splits_the_history_into_pages(): void
+    {
+        $page = $this->actingAs($this->manager)->get('/analytics?sales_start=2026-10-25&sales_end=2026-10-01')->assertOk();
+        $this->assertSame(['2026-10-01', '2026-10-25'], [$page->viewData('salesStart'), $page->viewData('salesEnd')]);
+
+        DB::table('Order')->insert(array_map(fn ($i) => [
+            'Order_ID' => sprintf('ORD9%04d', $i), 'Waiter_User_ID' => $this->waiter->User_ID, 'OrderType' => 'Takeaway', 'OrderStatus' => 'Open',
+            'TotalAmount' => 1, 'OrderDate' => '2026-10-10', 'OrderTime' => '18:00:00',
+        ], range(1, 51)));
+        $url = '/analytics?category=history&history_start=2026-10-10&history_end=2026-10-10';
+        $this->assertCount(50, $this->actingAs($this->manager)->get($url)->assertOk()->assertSee('Page 1 of 2 (51 orders)')->viewData('orderHistory'));
+        $this->assertCount(1, $this->actingAs($this->manager)->get("$url&history_page=2")->assertOk()->viewData('orderHistory'));
+    }
+
+    public function test_edit_menu_item_goes_back_to_the_item(): void
+    {
+        $this->actingAs($this->manager)->get('/menu/items/ITM001/edit')->assertOk()->assertSee('href="/menu/items/ITM001"', false);
+    }
 }

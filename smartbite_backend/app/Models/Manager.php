@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Extra details of a manager account: owner or not.
 class Manager extends Model
 {
     protected $table = 'Manager';

@@ -11,6 +11,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
+// The receipt email sent to the customer.
 class ReceiptMail extends Mailable
 {
     use Queueable, SerializesModels;
@@ -22,6 +23,7 @@ class ReceiptMail extends Mailable
         public bool $itemizedPayment,
     ) {}
 
+    // The subject of the email.
     public function envelope(): Envelope
     {
         return new Envelope(
@@ -29,6 +31,7 @@ class ReceiptMail extends Mailable
         );
     }
 
+    // The page used as the email, and the data it shows.
     public function content(): Content
     {
         return new Content(

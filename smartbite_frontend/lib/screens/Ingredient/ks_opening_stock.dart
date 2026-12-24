@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Kitchen staff enter how much of each ingredient there is before opening.
 class OpeningStockScreen extends StatefulWidget {
   final List<Map<String, dynamic>> ingredients;
 
@@ -45,6 +46,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     return 'Last closing: ${quantity.toStringAsFixed(2)}$day';
   }
 
+  /// Checks every quantity, then saves them all together.
   Future<void> _saveOpeningStock() async {
     bool hasError = false;
     final List<double> parsedValues = [];
@@ -95,6 +97,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     }
   }
 
+  /// Sends the opening counts to the server.
   Future<void> _saveOpening(List<Map<String, dynamic>> entries) async {
     final response = await ApiClient.post('/stock/opening', {'entries': entries});
     ApiClient.decode(response);

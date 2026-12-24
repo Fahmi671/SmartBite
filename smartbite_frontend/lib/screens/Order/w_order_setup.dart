@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:smartbite_waiter/screens/Order/w_menu.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// First step of a new order: choose dine-in or takeaway, and the table number.
 class OrderSetupScreen extends StatefulWidget {
   const OrderSetupScreen({super.key});
 
@@ -20,6 +21,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
     super.dispose();
   }
 
+  /// Checks the table number, then opens the menu.
   void _proceedToMenu() {
     if (_selectedType == 'DineIn' && _tableController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -182,6 +184,7 @@ class _OrderSetupScreenState extends State<OrderSetupScreen> {
     );
   }
 
+  /// The Dine-in or Takeaway button.
   Widget _buildTypeOption({
     required String title,
     required IconData icon,

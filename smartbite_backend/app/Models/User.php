@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
+// A staff account. Every manager, waiter and kitchen staff has one.
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

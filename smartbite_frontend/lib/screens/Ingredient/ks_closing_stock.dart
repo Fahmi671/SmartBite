@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Kitchen staff enter how much of each ingredient is left after closing.
 class ClosingStockScreen extends StatefulWidget {
   final List<Map<String, dynamic>> ingredients;
 
@@ -35,6 +36,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     super.dispose();
   }
 
+  /// Checks every quantity, saves them all together, then shows how much was used today.
   Future<void> _saveClosingStock() async {
     bool hasError = false;
     final List<double> parsedValues = [];

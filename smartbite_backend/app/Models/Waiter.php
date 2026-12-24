@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Extra details of a waiter account: full-time or part-time.
 class Waiter extends Model
 {
     protected $table = 'Waiter';

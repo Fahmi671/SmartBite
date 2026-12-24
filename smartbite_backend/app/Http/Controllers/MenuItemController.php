@@ -11,8 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+// Manages the menu items, for the manager website and the mobile app.
 class MenuItemController extends Controller
 {
+    // Shows the menu list.
     public function index()
     {
         $menuItems = MenuItem::with('category')->orderBy('Category_ID')->orderBy('ItemName')->get();
@@ -20,6 +22,7 @@ class MenuItemController extends Controller
         return view('Menu.ListMenuItem', compact('menuItems'));
     }
 
+    // Shows the Add Menu Item page.
     public function create()
     {
         $categories = Category::where('CategoryType', 'MenuItem')->orderBy('CategoryName')->get();
@@ -28,6 +31,7 @@ class MenuItemController extends Controller
         return view('Menu.AddMenuItem', compact('categories', 'modifiers'));
     }
 
+    // Saves a new menu item and the modifiers it offers.
     public function store(Request $request)
     {
         $validated = $this->validated($request);
@@ -52,6 +56,7 @@ class MenuItemController extends Controller
         return redirect('/menu/items')->with('success', 'Successfully Added');
     }
 
+    // Shows the details of one menu item.
     public function show(string $id)
     {
         $menuItem = MenuItem::with(['category', 'modifiers'])->findOrFail($id);
@@ -59,6 +64,7 @@ class MenuItemController extends Controller
         return view('Menu.ViewMenuItem', compact('menuItem'));
     }
 
+    // Shows the Edit Menu Item page.
     public function edit(string $id)
     {
         $menuItem = MenuItem::with('modifiers')->findOrFail($id);
@@ -69,6 +75,7 @@ class MenuItemController extends Controller
         return view('Menu.EditMenuItem', compact('menuItem', 'categories', 'modifiers', 'assignedModifierIds'));
     }
 
+    // Saves the changes to a menu item.
     public function update(Request $request, string $id)
     {
         $menuItem = MenuItem::findOrFail($id);
@@ -93,6 +100,7 @@ class MenuItemController extends Controller
         return redirect('/menu/items/'.$id)->with('success', 'Successfully Edited');
     }
 
+    // Deletes a menu item together with its links to modifiers.
     public function destroy(string $id)
     {
         DB::transaction(function () use ($id) {
@@ -137,6 +145,7 @@ class MenuItemController extends Controller
         ]);
     }
 
+    // Checks the form when adding or editing.
     private function validated(Request $request): array
     {
         return $request->validate([
@@ -148,11 +157,13 @@ class MenuItemController extends Controller
         ], ['price.max' => 'The price is too high.']);
     }
 
+    // Checks if the name is already used, ignoring capital letters.
     private function nameTaken(string $itemName): bool
     {
         return MenuItem::whereRaw('LOWER("ItemName") = ?', [strtolower($itemName)])->exists();
     }
 
+    // Replaces the modifiers this menu item offers with the chosen ones.
     private function syncModifiers(string $menuItemId, array $modifierIds): void
     {
         MenuItemModifier::where('MenuItem_ID', $menuItemId)->delete();

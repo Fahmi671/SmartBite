@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// A customer's order: Open, Paid or Cancelled.
 class Order extends Model
 {
     protected $table = 'Order';

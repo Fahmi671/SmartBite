@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'no-cache' => \App\Http\Middleware\NoCacheHeaders::class,
             'role' => \App\Http\Middleware\RoleMiddleware::class,
+            'save-once' => \App\Http\Middleware\SaveOnce::class,
             'user-status' => \App\Http\Middleware\CheckUserStatus::class,
         ]);
     })

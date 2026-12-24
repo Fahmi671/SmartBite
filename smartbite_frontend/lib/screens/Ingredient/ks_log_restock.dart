@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Kitchen staff record ingredients that were bought during the day.
 class LogRestockScreen extends StatefulWidget {
   final List<Map<String, dynamic>> ingredients;
 
@@ -12,6 +13,7 @@ class LogRestockScreen extends StatefulWidget {
 }
 
 class _LogRestockScreenState extends State<LogRestockScreen> {
+  /// Sends one restock to the server.
   Future<void> _logRestock(String ingredientId, double quantity) async {
     final response = await ApiClient.post('/stock/restock', {
       'ingredient_id': ingredientId,
@@ -20,6 +22,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
     ApiClient.decode(response);
   }
 
+  /// Asks for the quantity of the chosen ingredient, then saves it.
   void _openLogDialog(int index) {
     final ingredient = widget.ingredients[index];
     final controller = TextEditingController();

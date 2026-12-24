@@ -6,6 +6,7 @@ import 'package:smartbite_waiter/screens/Ingredient/ks_log_waste.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Main stock screen. It opens the Opening, Closing, Restock and Waste screens.
 class IngredientStockHubScreen extends StatefulWidget {
   const IngredientStockHubScreen({super.key});
 
@@ -30,6 +31,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
     return ApiClient.decodeList(response).cast<Map<String, dynamic>>();
   }
 
+  /// Loads today's stock of every ingredient and turns the quantities into numbers.
   Future<List<Map<String, dynamic>>> _load() async {
     final raw = await _fetchIngredients();
     _ingredients = raw.map((ing) {
@@ -51,6 +53,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
     return _ingredients;
   }
 
+  /// Loads the stock again.
   Future<void> _refresh() async {
     final future = _load();
     setState(() {
@@ -59,6 +62,7 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
     await future;
   }
 
+  /// One of the buttons on this screen.
   Widget _buildTile({
     required String title,
     required String subtitle,
@@ -89,34 +93,37 @@ class _IngredientStockHubScreenState extends State<IngredientStockHubScreen> {
           ],
         ),
         padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 36,
-              color: filled ? Colors.white : AppColors.primary,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: filled ? Colors.white : AppColors.textPrimary,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 36,
+                color: filled ? Colors.white : AppColors.primary,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: filled ? Colors.white70 : Colors.grey,
+              const SizedBox(height: 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: filled ? Colors.white : AppColors.textPrimary,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: filled ? Colors.white70 : Colors.grey,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

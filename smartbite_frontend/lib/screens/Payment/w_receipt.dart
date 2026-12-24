@@ -3,6 +3,7 @@ import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/screens/Order/w_order_details.dart';
 
+/// Shows the receipt and can email it to the customer.
 class ReceiptScreen extends StatefulWidget {
   final String orderId;
   // Which payment's receipt to show; null shows the most recent payment.
@@ -41,6 +42,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     super.dispose();
   }
 
+  /// Gets the receipt from the server.
   Future<Map<String, dynamic>> _fetchReceipt(
     String orderId, {
     String? paymentId,
@@ -52,6 +54,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return ApiClient.decode(response);
   }
 
+  /// Asks the server to email the receipt.
   Future<void> _sendReceiptEmail(
     String orderId,
     String email, {
@@ -64,6 +67,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     ApiClient.decode(response);
   }
 
+  /// Sends the email if the customer wants it, then leaves this screen.
   Future<void> _finish() async {
     if (_requireReceipt == true && _emailController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,6 +117,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     }
   }
 
+  /// Goes back to the order, because part of the bill is still unpaid.
   void _returnToOrder() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -202,7 +207,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Order #${order['Order_ID']} • Table ${order['TableNumber']?.toString() ?? '-'}',
+                      // Takeaway orders have no table.
+                      'Order #${order['Order_ID']}${order['TableNumber'] == null ? '' : ' • Table ${order['TableNumber']}'}',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.grey),
                     ),
@@ -248,11 +254,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          itemizedPayment ? 'Paid this payment' : 'Order total',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                        Expanded(
+                          child: Text(
+                            itemizedPayment ? 'Paid this payment' : 'Order total',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         Text(
@@ -271,9 +279,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Paid by ${payment['PaymentMethod']}',
-                            style: const TextStyle(color: Colors.grey),
+                          Expanded(
+                            child: Text(
+                              'Paid by ${payment['PaymentMethod']}',
+                              style: const TextStyle(color: Colors.grey),
+                            ),
                           ),
                           if (payment['PaymentMethod'] == 'Cash')
                             Text(

@@ -9,8 +9,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
+// Records wasted ingredients for the kitchen staff app.
 class WasteController extends Controller
 {
+    // The reasons kitchen staff can choose from.
     private const REASONS = ['Spoiled', 'Dropped', 'Expired', 'Other'];
 
     // Logs a wasted ingredient entry.

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class Ids
 {
+    // Makes one ID, e.g. make('order_id_seq', 'ORD', 5) gives ORD00042.
     public static function make(string $sequence, string $prefix, int $pad): string
     {
         return self::makeMany($sequence, $prefix, $pad, 1)[0];

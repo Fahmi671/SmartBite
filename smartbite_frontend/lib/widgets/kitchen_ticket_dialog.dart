@@ -10,6 +10,7 @@ String _formatPrintedAt(DateTime dt) {
   return '${dt.day} ${months[dt.month - 1]} ${dt.year}, $hour12:$minute $period';
 }
 
+/// Checks if an item belongs in the drinks part of the ticket.
 bool _isDrink(Map<String, dynamic> item) =>
     (item['category'] as String? ?? '').trim().toLowerCase() == 'minuman';
 
@@ -30,6 +31,7 @@ Future<void> showKitchenTicket(
   );
 }
 
+/// The ticket shown on the screen, drawn like the printed one.
 class _KitchenTicketCard extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -136,6 +138,7 @@ class _KitchenTicketCard extends StatelessWidget {
   }
 }
 
+/// One item on the ticket, with its modifiers and remark.
 class _TicketLine extends StatelessWidget {
   final Map<String, dynamic> item;
 
@@ -192,6 +195,7 @@ class _TicketLine extends StatelessWidget {
     );
   }
 
+  /// The colour for each label, such as ADD-ON or CANCEL.
   Color _labelColor(String label) {
     switch (label) {
       case 'CANCEL':
@@ -215,6 +219,7 @@ String buildTicketInfo({
   return lines.join('\n');
 }
 
+/// The dashed line between parts of the ticket.
 class _DashedDivider extends StatelessWidget {
   const _DashedDivider();
 

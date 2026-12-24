@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// Which items, and how many, a payment covered.
 class PaymentItem extends Model
 {
     protected $table = 'PaymentItem';

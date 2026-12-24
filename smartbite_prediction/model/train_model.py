@@ -99,23 +99,10 @@ def predict_test_days(df: pd.DataFrame, test_dates: list, settings: dict) -> tup
     return pd.concat(one), pd.concat(seven)
 
 
-def missed_share(tested: pd.DataFrame, name: str) -> pd.Series:
-    """Total missed / total used, for each ingredient."""
-    missed = (tested[name] - tested["quantity"]).abs().groupby(level="ingredient_id").sum()
-    return missed / tested["quantity"].groupby(level="ingredient_id").sum()
-
-
 def typical_error(tested: pd.DataFrame, name: str) -> float:
-    """The missed share of the middle ingredient."""
-    return missed_share(tested, name).median()
-
-
-def wape(tested: pd.DataFrame, name: str) -> float:
-    """Weighted Absolute Percentage Error, averaged over the ingredients.
-
-    kg, L and pcs cannot be added together, so it is calculated for each ingredient first.
-    """
-    return missed_share(tested, name).mean()
+    """Total missed / total used for each ingredient, then the middle ingredient."""
+    missed = (tested[name] - tested["quantity"]).abs().groupby(level="ingredient_id").sum()
+    return (missed / tested["quantity"].groupby(level="ingredient_id").sum()).median()
 
 
 def mape(tested: pd.DataFrame, name: str) -> float:
@@ -136,13 +123,10 @@ def show_errors(df: pd.DataFrame, one: pd.DataFrame, seven: pd.DataFrame):
     }
 
     print(f"\nAccuracy for {len(regular)} regularly used ingredients (lower is better)\n")
-    print(" " * 16 + "".join(f"{title:>32}" for title in results))
-    print(" " * 16 + f"{'Error':>14}{'WAPE':>9}{'MAPE':>9}" * len(results))
+    print(" " * 16 + "".join(f"{title:>24}" for title in results))
+    print(" " * 16 + f"{'Error':>14}{'MAPE':>10}" * len(results))
     for name in ["Mix (used)", "XGBoost alone", "Usual weekday", "7-day average"]:
-        numbers = "".join(
-            f"{typical_error(tested, name):>14.1%}{wape(tested, name):>9.1%}{mape(tested, name):>9.1%}"
-            for tested in results.values()
-        )
+        numbers = "".join(f"{typical_error(tested, name):>14.1%}{mape(tested, name):>10.1%}" for tested in results.values())
         print(f"{name:16}{numbers}")
 
     print(f"\nTarget: MAPE below {TARGET_MAPE:.0%}")
@@ -150,7 +134,6 @@ def show_errors(df: pd.DataFrame, one: pd.DataFrame, seven: pd.DataFrame):
         result = mape(tested, "Mix (used)")
         print(f"  {title}: {result:.1%} - {'MET' if result < TARGET_MAPE else 'NOT MET'}")
     print("\nError = total missed / total used for each ingredient, then the middle ingredient.")
-    print("WAPE  = the same, but the average of all the ingredients.")
     print("MAPE  = average % missed of all predictions. Very small quantities push it up.")
 
 

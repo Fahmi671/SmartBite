@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// Kitchen staff record ingredients that were thrown away, and why.
 class LogWasteScreen extends StatefulWidget {
   final List<Map<String, dynamic>> ingredients;
 
@@ -14,6 +15,7 @@ class LogWasteScreen extends StatefulWidget {
 class _LogWasteScreenState extends State<LogWasteScreen> {
   static const List<String> _reasons = ['Spoiled', 'Dropped', 'Expired', 'Other'];
 
+  /// Sends one waste record to the server.
   Future<void> _logWaste(String ingredientId, double quantity, String reason) async {
     final response = await ApiClient.post('/waste', {
       'ingredient_id': ingredientId,
@@ -23,6 +25,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
     ApiClient.decode(response);
   }
 
+  /// Asks for the quantity and reason, then saves it.
   void _openLogDialog(int index) {
     final ingredient = widget.ingredients[index];
     final controller = TextEditingController();
@@ -81,7 +84,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                       ? null
                       : () async {
                           final value = double.tryParse(controller.text);
-                          // Exception E4: Invalid Waste Quantity.
+                          // The quantity must be a number above 0.
                           if (value == null || value <= 0) {
                             setDialogState(() => error = 'Enter a quantity greater than 0');
                             return;

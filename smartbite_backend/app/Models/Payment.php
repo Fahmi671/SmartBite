@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// One payment for an order. A split bill has more than one.
 class Payment extends Model
 {
     protected $table = 'Payment';

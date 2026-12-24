@@ -11,14 +11,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
+// Manages the accounts of managers, waiters and kitchen staff.
 class StaffAccountController extends Controller
 {
+    // Each role has one extra field that must be filled in.
     private const ROLE_RULES = [
         'is_owner' => 'required_if:role,Manager|in:0,1',
         'employment_type' => 'required_if:role,Waiter|in:Full-Time,Part-Time',
         'station_type' => 'required_if:role,KitchenStaff|in:Cooking,Drinks',
     ];
 
+    // Shows the staff list.
     public function index()
     {
         $staff = User::with(['manager', 'waiter', 'kitchenStaff'])
@@ -29,11 +32,13 @@ class StaffAccountController extends Controller
         return view('Staff.ListStaffAccount', compact('staff'));
     }
 
+    // Shows the Add Staff page.
     public function create()
     {
         return view('Staff.AddStaffAccount', ['actorIsOwner' => $this->isOwner(Auth::id())]);
     }
 
+    // Saves a new staff account.
     public function store(Request $request)
     {
         $validated = $request->validate(array_merge([
@@ -62,6 +67,7 @@ class StaffAccountController extends Controller
         return redirect('/staff')->with('success', 'Successfully Added');
     }
 
+    // Shows the Edit Staff page.
     public function edit(string $id)
     {
         $user = User::with(['manager', 'waiter', 'kitchenStaff'])->findOrFail($id);
@@ -74,6 +80,7 @@ class StaffAccountController extends Controller
         ]);
     }
 
+    // Saves the changes to a staff account.
     public function update(Request $request, string $id)
     {
         $user = User::findOrFail($id);
@@ -104,6 +111,7 @@ class StaffAccountController extends Controller
             $user->User_Password = $validated['password'];
         }
 
+        // When the role changes, remove the details of the old role.
         if ($user->User_Role !== $validated['role']) {
             Manager::where('User_ID', $id)->delete();
             Waiter::where('User_ID', $id)->delete();
@@ -123,6 +131,7 @@ class StaffAccountController extends Controller
         return redirect('/staff')->with('success', 'Successfully Edited');
     }
 
+    // Deletes a staff account. The owner account cannot be deleted.
     public function destroy(string $id)
     {
         if ($this->isOwner($id)) {
@@ -137,6 +146,7 @@ class StaffAccountController extends Controller
         return redirect('/staff')->with('success', 'Successfully Deleted');
     }
 
+    // Checks if this user is the owner.
     private function isOwner(string $userId): bool
     {
         return Manager::where('User_ID', $userId)->where('IsOwner', true)->exists();
@@ -150,6 +160,7 @@ class StaffAccountController extends Controller
         }
     }
 
+    // Only the owner can make another manager an owner.
     private function assertMayMakeOwner(array $validated): void
     {
         if ($validated['role'] === 'Manager' && $validated['is_owner'] && ! $this->isOwner(Auth::id())) {
@@ -157,6 +168,7 @@ class StaffAccountController extends Controller
         }
     }
 
+    // Saves the extra field of the role: owner or not, employment type, or station.
     private function saveRoleDetails(string $userId, array $validated): void
     {
         match ($validated['role']) {
@@ -166,6 +178,7 @@ class StaffAccountController extends Controller
         };
     }
 
+    // Makes the next User ID, e.g. M002, W005 or K003.
     private function nextUserId(string $role): string
     {
         // Each role counts independently, so each has its own sequence.

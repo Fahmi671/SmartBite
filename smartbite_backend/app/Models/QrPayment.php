@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// The QR code image that customers scan to pay.
 class QrPayment extends Model
 {
     protected $table = 'QRPayment';

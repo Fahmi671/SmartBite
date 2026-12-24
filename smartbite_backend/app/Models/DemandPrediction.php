@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// One saved prediction for one ingredient.
 class DemandPrediction extends Model
 {
     protected $table = 'DemandPrediction';

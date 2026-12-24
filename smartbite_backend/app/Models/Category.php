@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// A group of menu items or ingredients. CategoryType says which.
 class Category extends Model
 {
     protected $table = 'Category';

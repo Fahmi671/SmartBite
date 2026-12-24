@@ -169,4 +169,16 @@ class DemandPredictionSystemTest extends SystemTestCase
 
         $this->assertSame(0, DB::table('DemandPrediction')->count());
     }
+
+    public function test_predicting_again_on_the_same_day_replaces_the_earlier_rows(): void
+    {
+        Carbon::setTestNow('2026-10-27 10:00:00');
+        $this->predict('2026-10-28')->assertOk();
+        $saved = DB::table('DemandPrediction')->count();
+        $this->predict('2026-10-28')->assertOk();
+        $this->assertSame($saved, DB::table('DemandPrediction')->count());
+
+        $this->predict('2026-10-29')->assertOk(); // another date is kept separately
+        $this->assertSame($saved * 2, DB::table('DemandPrediction')->count());
+    }
 }

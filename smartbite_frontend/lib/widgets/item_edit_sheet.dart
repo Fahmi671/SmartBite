@@ -276,6 +276,7 @@ Future<void> showItemEditSheet(
   );
 }
 
+/// One modifier with its price and a tick box.
 class _ModifierCheckbox extends StatelessWidget {
   final String title;
   final String price;

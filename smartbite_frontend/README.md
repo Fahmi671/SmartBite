@@ -18,7 +18,7 @@ SmartBite website in `smartbite_backend` instead.
 flutter run --release --dart-define=API_HOST=http://<PC address>:8000
 ```
 
-The app remembers the address it was built with, so build it again if the PC address changes.
+If the PC address changes later, tap **Server address** on the login screen and type the new one. There is no need to build the app again.
 
 ## Kitchen printer
 

@@ -315,7 +315,7 @@
                     </div>
 
                     <div class="form-group" id="sectionGroup" style="margin-bottom: 32px;">
-                        <label class="form-label">Section</label>
+                        <label class="form-label">Station Type</label>
                         <select name="station_type" class="form-input">
                             <option value="Cooking" @selected(old('station_type', $user->kitchenStaff->StationType ?? 'Cooking') === 'Cooking')>Cooking</option>
                             <option value="Drinks" @selected(old('station_type', $user->kitchenStaff->StationType ?? '') === 'Drinks')>Drinks</option>

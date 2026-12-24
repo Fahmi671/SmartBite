@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 
+// Shows and emails receipts for the waiter app.
 class ReceiptController extends Controller
 {
     // Returns receipt data as JSON, optionally scoped to one payment.
@@ -50,6 +51,7 @@ class ReceiptController extends Controller
         return response()->json(['message' => 'Receipt Sent']);
     }
 
+    // Collects the order, payment and items of a receipt. A split payment lists only the items it paid for.
     private function receiptData(string $orderId, ?string $paymentId = null): array
     {
         $order = Order::where('Order_ID', $orderId)->where('Waiter_User_ID', Auth::id())->firstOrFail();

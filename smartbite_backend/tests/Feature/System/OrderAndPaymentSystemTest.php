@@ -473,4 +473,39 @@ class OrderAndPaymentSystemTest extends SystemTestCase
 
         $this->assertSame(0, DB::table('Payment')->count());
     }
+
+    public function test_an_order_with_only_free_items_can_be_paid(): void
+    {
+        DB::table('MenuItem')->where('MenuItem_ID', 'ITM002')->update(['Price' => 0]);
+        $order = $this->createOrder([['menu_item_id' => 'ITM002', 'quantity' => 1]]);
+
+        $this->pay($order['Order_ID'], ['payment_method' => 'Cash', 'cash_received' => 0])
+            ->assertCreated()->assertJsonPath('OrderStatus', 'Paid');
+        $this->pay($order['Order_ID'], ['payment_method' => 'Cash', 'cash_received' => 0])->assertConflict();
+        $this->assertSame(1, DB::table('Payment')->count());
+    }
+
+    public function test_sending_the_same_save_again_does_not_save_it_twice(): void
+    {
+        $body = ['order_type' => 'Takeaway', 'items' => [['menu_item_id' => 'ITM001', 'quantity' => 1]]];
+        $send = fn (string $id, $waiter) => $this->apiAs($waiter)->postJson('/api/orders', $body, ['X-Request-Id' => $id]);
+
+        $first = $send('a', $this->waiter)->assertCreated();
+        $again = $send('a', $this->waiter)->assertCreated();
+        $this->assertSame($first->json(), $again->json());
+        $this->assertSame(1, DB::table('Order')->count());
+
+        // A new id is a new order, and one waiter's id never shows another waiter's order.
+        $send('b', $this->waiter)->assertCreated();
+        $send('a', $this->otherWaiter)->assertCreated();
+        $this->assertSame(3, DB::table('Order')->count());
+
+        // A refused save is not remembered, so it can be sent again.
+        $restock = fn (float $quantity) => $this->apiAs($this->kitchen)
+            ->postJson('/api/stock/restock', ['ingredient_id' => 'ING001', 'quantity' => $quantity], ['X-Request-Id' => 'c']);
+        $restock(0)->assertUnprocessable();
+        $restock(5)->assertOk();
+        $restock(5)->assertOk();
+        $this->assertCount(1, $this->stockLogs('ING001', 'Restock'));
+    }
 }

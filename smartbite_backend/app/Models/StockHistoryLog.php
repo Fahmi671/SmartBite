@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+// One stock entry: Opening, Restock or Closing.
 class StockHistoryLog extends Model
 {
     protected $table = 'StockHistoryLog';

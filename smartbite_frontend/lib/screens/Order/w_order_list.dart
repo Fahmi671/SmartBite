@@ -3,6 +3,7 @@ import 'package:smartbite_waiter/screens/Order/w_order_details.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 
+/// The waiter's orders in three tabs: Open, Paid and Cancelled.
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({super.key});
 
@@ -29,6 +30,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     return orders.map(_toCardData).toList();
   }
 
+  /// Picks the details shown on an order card.
   Map<String, dynamic> _toCardData(Map<String, dynamic> order) {
     return {
       'id': order['Order_ID'],
@@ -41,6 +43,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     };
   }
 
+  /// Changes 14:30:00 into 2:30 PM.
   String _formatTime(String? time) {
     if (time == null) return '';
     final parts = time.split(':');
@@ -53,6 +56,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     return '$hour:$minute $period';
   }
 
+  /// Loads the orders again.
   Future<void> _refresh() async {
     final future = _loadOrders();
     setState(() => _ordersFuture = future);
@@ -118,6 +122,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     );
   }
 
+  /// The list of orders in one tab.
   Widget _buildOrderTab(List<Map<String, dynamic>> orders, String emptyMessage) {
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -140,6 +145,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     );
   }
 
+  /// The colour for each order status.
   Color _orderStatusColor(String status) {
     switch (status) {
       case 'Paid':
@@ -152,6 +158,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
     }
   }
 
+  /// One order in the list.
   Widget _buildOrderCard(BuildContext context, Map<String, dynamic> order) {
     final Color statusColor = _orderStatusColor(order['status']);
 
@@ -205,9 +212,11 @@ class _OrderListScreenState extends State<OrderListScreen> {
                 children: [
                   Icon(order['type'] == 'Dine-in' ? Icons.restaurant : Icons.takeout_dining, size: 16, color: Colors.grey),
                   const SizedBox(width: 8),
-                  Text(
-                    '${order['type']} • Table ${order['table']}',
-                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  Expanded(
+                    child: Text(
+                      '${order['type']} • Table ${order['table']}',
+                      style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
                   ),
                 ],
               ),
@@ -215,9 +224,11 @@ class _OrderListScreenState extends State<OrderListScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '${order['items']} items • ${order['time']}',
-                    style: const TextStyle(color: Colors.grey),
+                  Expanded(
+                    child: Text(
+                      '${order['items']} items • ${order['time']}',
+                      style: const TextStyle(color: Colors.grey),
+                    ),
                   ),
                   Text(
                     'RM ${order['total'].toStringAsFixed(2)}',

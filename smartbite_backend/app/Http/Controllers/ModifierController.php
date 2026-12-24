@@ -7,8 +7,10 @@ use App\Support\Ids;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
+// Manages modifiers: the extra choices for a menu item that can change its price.
 class ModifierController extends Controller
 {
+    // Shows the modifier list.
     public function index()
     {
         $modifiers = Modifier::orderBy('Modifier_ID')->get();
@@ -16,11 +18,13 @@ class ModifierController extends Controller
         return view('Menu.ListModifier', compact('modifiers'));
     }
 
+    // Shows the Add Modifier page.
     public function create()
     {
         return view('Menu.AddModifier');
     }
 
+    // Saves a new modifier.
     public function store(Request $request)
     {
         $validated = $this->validated($request);
@@ -34,6 +38,7 @@ class ModifierController extends Controller
         return redirect('/menu/modifiers')->with('success', 'Successfully Added');
     }
 
+    // Shows the Edit Modifier page.
     public function edit(string $id)
     {
         $modifier = Modifier::findOrFail($id);
@@ -41,6 +46,7 @@ class ModifierController extends Controller
         return view('Menu.EditModifier', compact('modifier'));
     }
 
+    // Saves the changes to a modifier.
     public function update(Request $request, string $id)
     {
         $modifier = Modifier::findOrFail($id);
@@ -55,6 +61,7 @@ class ModifierController extends Controller
         return redirect('/menu/modifiers')->with('success', 'Successfully Edited');
     }
 
+    // Deletes a modifier, but only when no menu item uses it.
     public function destroy(string $id)
     {
         $modifier = Modifier::findOrFail($id);
@@ -70,6 +77,7 @@ class ModifierController extends Controller
         return redirect('/menu/modifiers')->with('success', 'Successfully Deleted');
     }
 
+    // Checks the form, and that no other modifier has the same name.
     private function validated(Request $request, ?Modifier $current = null): array
     {
         $validated = $request->validate([

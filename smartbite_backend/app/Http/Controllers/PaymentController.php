@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
+// Records payments for the waiter app: the full bill, or a split bill paid item by item.
 class PaymentController extends Controller
 {
     // Returns the order summary and remaining balance due.
@@ -88,10 +89,12 @@ class PaymentController extends Controller
             $totalPaid = (float) Payment::where('Order_ID', $orderId)->sum('AmountPaid');
             $remaining = round((float) $order->TotalAmount - $totalPaid, 2);
 
-            if ($remaining <= 0) {
+            // RM0 is allowed, so an order with only free items can be closed too.
+            if ($remaining < 0) {
                 abort(409, 'This order has no outstanding balance.');
             }
 
+            // A split bill needs to know which items the earlier payments covered.
             $selections = $validated['items'] ?? [];
             $existingPaymentIds = Payment::where('Order_ID', $orderId)->pluck('Payment_ID');
             $allocatedPaymentIds = PaymentItem::whereIn('Payment_ID', $existingPaymentIds)->distinct()->pluck('Payment_ID');
@@ -103,11 +106,13 @@ class PaymentController extends Controller
             $paidQuantities = PaymentItem::whereIn('Payment_ID', $existingPaymentIds)
                 ->selectRaw('"OrderItem_ID", SUM("QuantityPaid") as paid_quantity')
                 ->groupBy('OrderItem_ID')->pluck('paid_quantity', 'OrderItem_ID');
+            // How many of each item are still unpaid.
             $outstanding = [];
             foreach (OrderItem::where('Order_ID', $orderId)->get() as $item) {
                 $outstanding[$item->OrderItem_ID] = max((int) $item->Quantity - (int) ($paidQuantities[$item->OrderItem_ID] ?? 0), 0);
             }
 
+            // Split bill: add up the chosen items. Full bill: take everything that is still unpaid.
             if ($selections) {
                 $amount = 0.0;
                 foreach ($selections as $selection) {
@@ -141,7 +146,7 @@ class PaymentController extends Controller
             if ($validated['payment_method'] === 'Cash') {
                 $cashReceived = (float) $validated['cash_received'];
 
-                // E1: Insufficient Cash Amount
+                // The cash must cover the amount. The rest is the change.
                 if ($cashReceived < $amount) {
                     abort(422, 'Insufficient Cash Amount');
                 }

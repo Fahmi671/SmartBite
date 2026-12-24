@@ -131,14 +131,6 @@
             background: radial-gradient(circle at 88% 130%, rgba(163,230,53,.32), transparent 55%);
             pointer-events: none;
         }
-        .hero .eyebrow {
-            letter-spacing: .14em;
-            text-transform: uppercase;
-            font-size: .72rem;
-            font-weight: 700;
-            color: var(--lime-400);
-            position: relative;
-        }
         .hero h1 {
             font-size: 2.2rem;
             font-weight: 800;

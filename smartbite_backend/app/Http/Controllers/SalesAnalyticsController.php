@@ -3,17 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Payment;
 use App\Models\Waiter;
 use App\Models\WasteLog;
 use App\Support\WorkingDay;
 use Carbon\CarbonPeriod;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
+// The manager's Analytics page: sales, waste, order trends and order history.
 class SalesAnalyticsController extends Controller
 {
+    // Reads the chosen dates and waiter, then collects the data for every part of the page.
     public function index(Request $request)
     {
         $waiters = Waiter::with('user')->get();
@@ -23,9 +26,15 @@ class SalesAnalyticsController extends Controller
         $date = fn (string $key, Carbon $default) => validator($request->query(), [$key => 'required|date_format:Y-m-d'])->passes()
             ? $request->query($key) : $default->toDateString();
         $today = WorkingDay::today();
+        // The start and end date of one report. Sorting puts them right if they were chosen the wrong way round.
+        $period = function (string $report, Carbon $defaultStart) use ($date, $today) {
+            $dates = [$date("{$report}_start", $defaultStart), $date("{$report}_end", $today)];
+            sort($dates);
 
-        $salesStart = $date('sales_start', $today->copy()->subDays(6));
-        $salesEnd = $date('sales_end', $today);
+            return $dates;
+        };
+
+        [$salesStart, $salesEnd] = $period('sales', $today->copy()->subDays(6));
         $wasteDate = $date('waste_date', $today);
         $wastePeriod = in_array($request->query('waste_period'), ['weekly', 'monthly'], true) ? $request->query('waste_period') : 'daily';
         $anchor = Carbon::parse($wasteDate)->toImmutable();
@@ -34,14 +43,13 @@ class SalesAnalyticsController extends Controller
             'monthly' => [$anchor->startOfMonth(), $anchor->endOfMonth()],
             default => [$anchor, $anchor],
         };
-        $trendStart = $date('trend_start', $today->copy()->subDays(6));
-        $trendEnd = $date('trend_end', $today);
-        $historyStart = $date('history_start', $today);
-        $historyEnd = $date('history_end', $today);
+        [$trendStart, $trendEnd] = $period('trend', $today->copy()->subDays(6));
+        [$historyStart, $historyEnd] = $period('history', $today);
 
-        [$summaryLabels, $summaryTotals, $grossSales] = $this->salesSummary($salesStart, $salesEnd, $waiterId);
+        $payments = $this->paymentsByDay($salesStart, $salesEnd, $waiterId);
+        [$summaryLabels, $summaryTotals, $grossSales] = $this->salesSummary($payments, $salesStart, $salesEnd);
         [$topItems, $itemChartLabels, $itemChartDatasets] = $this->salesByItem($salesStart, $salesEnd, $waiterId);
-        $paymentBreakdown = $this->salesByPayment($salesStart, $salesEnd, $waiterId);
+        $paymentBreakdown = $this->salesByPayment($payments);
         $wasteLogs = WasteLog::with('ingredient')
             ->whereBetween('LogDate', [$wasteStart->toDateString(), $wasteEnd->toDateString()])
             ->orderByDesc('LogDate')->orderBy('WasteLog_ID')->get();
@@ -58,16 +66,21 @@ class SalesAnalyticsController extends Controller
         ));
     }
 
-    private function salesSummary(string $start, string $end, ?string $waiterId): array
+    // Payments added up by the database for each working day and payment method.
+    private function paymentsByDay(string $start, string $end, ?string $waiterId): Collection
     {
-        // One query for the whole range, grouped by date in PHP.
-        $query = Payment::whereBetween(WorkingDay::column('Payment'), [$start, $end]);
-        if ($waiterId) {
-            $query->whereHas('order', fn ($q) => $q->where('Waiter_User_ID', $waiterId));
-        }
-        $totalsByDate = $query->get()
-            ->groupBy(fn ($p) => WorkingDay::of($p->PaymentDate, $p->PaymentTime))
-            ->map(fn ($payments) => round((float) $payments->sum('AmountPaid'), 2));
+        $day = WorkingDay::column('Payment');
+
+        return DB::table('Payment')->whereBetween($day, [$start, $end])
+            ->when($waiterId, fn ($q) => $q->whereIn('Order_ID', Order::where('Waiter_User_ID', $waiterId)->select('Order_ID')))
+            ->selectRaw($day->getValue(DB::getQueryGrammar()).' AS day, "PaymentMethod" AS method, COUNT(*) AS count, SUM("AmountPaid") AS amount')
+            ->groupBy($day, 'PaymentMethod')->orderBy('PaymentMethod')->get();
+    }
+
+    // Total sales for each day, and for the whole period.
+    private function salesSummary(Collection $payments, string $start, string $end): array
+    {
+        $totalsByDate = $payments->groupBy('day')->map(fn ($rows) => round((float) $rows->sum('amount'), 2));
 
         $labels = [];
         $totals = [];
@@ -79,74 +92,61 @@ class SalesAnalyticsController extends Controller
         return [$labels, $totals, round(array_sum($totals), 2)];
     }
 
+    // The 5 menu items with the highest sales, and their sales for each day.
     private function salesByItem(string $start, string $end, ?string $waiterId): array
     {
         $colors = ['#166534', '#84cc16', '#22c55e', '#a3e635', '#15803d'];
+        $day = WorkingDay::column('Order');
 
-        $baseQuery = fn () => OrderItem::whereHas('order', function ($q) use ($start, $end, $waiterId) {
-            $q->whereBetween(WorkingDay::column('Order'), [$start, $end]);
-            if ($waiterId) {
-                $q->where('Waiter_User_ID', $waiterId);
-            }
-        });
+        // The database adds up the sales of each item for each working day.
+        $salesByItem = DB::table('OrderItem')
+            ->join('Order', 'Order.Order_ID', '=', 'OrderItem.Order_ID')
+            ->join('MenuItem', 'MenuItem.MenuItem_ID', '=', 'OrderItem.MenuItem_ID')
+            ->whereBetween($day, [$start, $end])
+            ->when($waiterId, fn ($q) => $q->where('Order.Waiter_User_ID', $waiterId))
+            ->selectRaw('"MenuItem"."MenuItem_ID" AS id, "MenuItem"."ItemName" AS name, '.$day->getValue(DB::getQueryGrammar()).' AS day, SUM("Subtotal") AS total')
+            ->groupBy('MenuItem.MenuItem_ID', 'MenuItem.ItemName', $day)->orderBy('MenuItem.MenuItem_ID')
+            ->get()->groupBy('id');
 
-        $topItems = $baseQuery()->with('menuItem')->get()
-            ->groupBy('MenuItem_ID')
-            ->map(fn ($items) => [
-                'MenuItem_ID' => $items->first()->MenuItem_ID,
-                'name' => $items->first()->menuItem->ItemName ?? 'Unknown',
-                'total' => round((float) $items->sum('Subtotal'), 2),
-            ])
-            ->sortByDesc('total')
-            ->take(5)
-            ->values();
+        $topItems = $salesByItem->map(fn ($days, $id) => [
+            'MenuItem_ID' => $id,
+            'name' => $days->first()->name,
+            'total' => round((float) $days->sum('total'), 2),
+        ])->sortByDesc('total')->take(5)->values();
 
         $chartLabels = [];
         foreach (CarbonPeriod::create($start, $end) as $date) {
             $chartLabels[] = $date->format('M d');
         }
 
-        // One query for all top items across the range, grouped in PHP.
-        $topItemIds = $topItems->pluck('MenuItem_ID');
-        $totalsByItemAndDate = $baseQuery()
-            ->whereIn('MenuItem_ID', $topItemIds)
-            ->with('order:Order_ID,OrderDate,OrderTime')
-            ->get()
-            ->groupBy('MenuItem_ID')
-            ->map(fn ($items) => $items->groupBy(fn ($i) => WorkingDay::of($i->order->OrderDate, $i->order->OrderTime))
-                ->map(fn ($dayItems) => round((float) $dayItems->sum('Subtotal'), 2)));
-
-        $chartDatasets = $topItems->values()->map(function ($item, $index) use ($start, $end, $colors, $totalsByItemAndDate) {
-            $totalsByDate = $totalsByItemAndDate->get($item['MenuItem_ID'], collect());
+        $chartDatasets = $topItems->map(function ($item, $index) use ($start, $end, $colors, $salesByItem) {
+            $totalsByDate = $salesByItem[$item['MenuItem_ID']]->pluck('total', 'day');
             $data = [];
             foreach (CarbonPeriod::create($start, $end) as $date) {
-                $data[] = $totalsByDate->get($date->toDateString(), 0.0);
+                $data[] = round((float) $totalsByDate->get($date->toDateString(), 0), 2);
             }
 
             return [
                 'label' => $item['name'],
                 'data' => $data,
-                'backgroundColor' => $colors[$index % count($colors)],
+                'backgroundColor' => $colors[$index],
             ];
-        })->values();
+        });
 
         return [$topItems, $chartLabels, $chartDatasets];
     }
 
-    private function salesByPayment(string $start, string $end, ?string $waiterId): \Illuminate\Support\Collection
+    // Number of payments and total amount for each payment method.
+    private function salesByPayment(Collection $payments): Collection
     {
-        $query = Payment::whereBetween(WorkingDay::column('Payment'), [$start, $end]);
-        if ($waiterId) {
-            $query->whereHas('order', fn ($q) => $q->where('Waiter_User_ID', $waiterId));
-        }
-
-        return $query->get()->groupBy('PaymentMethod')->map(fn ($payments, $method) => [
+        return $payments->groupBy('method')->map(fn ($rows, $method) => [
             'method' => $method,
-            'count' => $payments->count(),
-            'amount' => round((float) $payments->sum('AmountPaid'), 2),
+            'count' => $rows->sum('count'),
+            'amount' => round((float) $rows->sum('amount'), 2),
         ])->values();
     }
 
+    // Number of dine-in and takeaway orders, without cancelled orders.
     private function orderTrends(string $start, string $end): array
     {
         $dineIn = Order::whereBetween(WorkingDay::column('Order'), [$start, $end])->where('OrderType', 'Dine-in')->where('OrderStatus', '!=', 'Cancelled')->count();
@@ -155,8 +155,8 @@ class SalesAnalyticsController extends Controller
         return [$dineIn, $takeaway];
     }
 
-    // Builds the order history list with payment and item details.
-    private function orderHistory(string $start, string $end, ?string $waiterId): \Illuminate\Support\Collection
+    // Builds the order history list with payment and item details, 50 orders on each page.
+    private function orderHistory(string $start, string $end, ?string $waiterId): LengthAwarePaginator
     {
         $query = Order::with(['waiter.user', 'orderItems.menuItem', 'payments.itemAllocations'])
             ->whereBetween(WorkingDay::column('Order'), [$start, $end]);
@@ -164,7 +164,10 @@ class SalesAnalyticsController extends Controller
             $query->where('Waiter_User_ID', $waiterId);
         }
 
-        return $query->orderByDesc('OrderDate')->orderByDesc('OrderTime')->get()->map(function ($order) {
+        $orders = $query->orderByDesc('OrderDate')->orderByDesc('OrderTime')->orderByDesc('Order_ID')
+            ->paginate(50, pageName: 'history_page')->withQueryString()->appends('category', 'history');
+
+        return $orders->through(function ($order) {
             $itemsSummary = $order->orderItems->map(fn ($i) => $i->Quantity.'x '.($i->menuItem->ItemName ?? 'Unknown'))->implode(', ');
 
             $payments = $order->payments->map(function ($payment) use ($order) {

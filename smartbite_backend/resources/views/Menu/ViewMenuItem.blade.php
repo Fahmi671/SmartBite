@@ -135,13 +135,6 @@
             align-items: center;
             justify-content: center;
         }
-        .btn-cancel {
-            background-color: #e2e8f0;
-            color: var(--text-main);
-        }
-        .btn-cancel:hover {
-            background-color: #cbd5e1;
-        }
         .btn-action {
             transition: opacity 0.2s;
         }

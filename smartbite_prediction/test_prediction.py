@@ -3,7 +3,10 @@
 It uses made-up numbers and no internet or database.
 """
 
+import io
+import json
 import sys
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -37,7 +40,10 @@ class SameAsLastTime:
 
 class PredictionTest(unittest.TestCase):
     def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
         for target in (
+            patch.object(features, "HOLIDAY_FOLDER", Path(folder.name)),  # never the real holiday files
             patch.dict(features._holidays, {2026: {"2026-08-31"}}, clear=True),
             patch.object(main, "model", SameAsLastTime()),
         ):
@@ -94,7 +100,7 @@ class PredictionTest(unittest.TestCase):
         expected = {"ING001": 2.0, "ING002": 30.0, "ING003": None, "ING004": None}
         self.assertEqual(expected, self.predict(START + timedelta(days=20), rows))
 
-    def test_error_wape_and_mape(self):
+    def test_error_and_mape(self):
         tested = pd.DataFrame({
             "ingredient_id": ["ING001", "ING001", "ING001", "ING002", "ING003"],
             "quantity": [5.0, 10.0, 0.0, 1.0, 2.0],
@@ -102,7 +108,6 @@ class PredictionTest(unittest.TestCase):
         }).set_index("ingredient_id")
         # ING001 missed 1 + 2 + 3 of 15 = 40%, ING002 0.5 of 1 = 50% and ING003 2 of 2 = 100%.
         self.assertAlmostEqual(0.50, train_model.typical_error(tested, "Mix"))  # the middle
-        self.assertAlmostEqual(1.90 / 3, train_model.wape(tested, "Mix"))  # the average
         # 1/5, 2/10, 0.5/1 and 2/2. The day with no usage is skipped.
         self.assertAlmostEqual(1.90 / 4, train_model.mape(tested, "Mix"))
 
@@ -116,6 +121,14 @@ class PredictionTest(unittest.TestCase):
         with patch("urllib.request.urlopen", side_effect=OSError) as calendar, patch("builtins.print"):
             rows = features.add_features(pd.DataFrame(usage([1] * 40)))
         self.assertEqual((0, 1, {}), (rows["is_public_holiday"].sum(), calendar.call_count, features._holidays))
+
+    def test_saved_holidays_are_used_when_the_calendar_is_down(self):
+        day = {"date": {"iso": "2026-08-31"}, "type": ["National holiday"], "states": "All"}
+        answer = io.StringIO(json.dumps({"response": {"holidays": [day]}}))
+        for calendar in ({"return_value": answer}, {"side_effect": OSError}):  # online first, then down
+            features._holidays.clear()
+            with patch("urllib.request.urlopen", **calendar), patch("builtins.print"):
+                self.assertEqual({"2026-08-31"}, features.public_holidays(2026))
 
 
 if __name__ == "__main__":
