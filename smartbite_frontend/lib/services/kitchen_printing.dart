@@ -41,10 +41,14 @@ Future<bool> _reconnectSavedPrinter() async {
   return PrintBluetoothThermal.connect(macPrinterAddress: mac).timeout(_printerTimeout, onTimeout: () => false);
 }
 
-/// Formats and sends one print job to the connected printer.
+/// Sends one print job to the connected printer.
 Future<bool> printKitchenTicket(Map<String, dynamic> job) async {
   if (!await _reconnectSavedPrinter()) return false;
+  return PrintBluetoothThermal.writeBytes(await ticketBytes(job)).timeout(_printerTimeout, onTimeout: () => false);
+}
 
+/// Formats one print job for the printer. Food and drinks are separate tickets, so both carry the order remark.
+Future<List<int>> ticketBytes(Map<String, dynamic> job) async {
   final profile = await CapabilityProfile.load();
   final generator = Generator(PaperSize.mm58, profile);
   final bytes = <int>[];
@@ -53,6 +57,7 @@ Future<bool> printKitchenTicket(Map<String, dynamic> job) async {
 
   final subtitle = job['Subtitle'] as String?;
   final title = (job['Title'] as String?) ?? '';
+  final orderRemark = (job['Remark'] as String?) ?? '';
   final printedAt = _formatPrintedAt(DateTime.now());
 
   final items = ((job['Items'] as List?) ?? const [])
@@ -77,6 +82,9 @@ Future<bool> printKitchenTicket(Map<String, dynamic> job) async {
       }
     }
     bytes.addAll(text(printedAt, styles: const PosStyles(align: PosAlign.center)));
+    if (orderRemark.isNotEmpty) {
+      bytes.addAll(text('ORDER NOTE: $orderRemark', styles: const PosStyles(bold: true)));
+    }
     bytes.addAll(generator.hr());
     bytes.addAll(text(heading, styles: const PosStyles(align: PosAlign.center, bold: true)));
     bytes.addAll(generator.hr());
@@ -108,8 +116,7 @@ Future<bool> printKitchenTicket(Map<String, dynamic> job) async {
   bytes.addAll(generator.hr());
   bytes.addAll(generator.feed(2));
   bytes.addAll(generator.cut());
-
-  return PrintBluetoothThermal.writeBytes(bytes).timeout(_printerTimeout, onTimeout: () => false);
+  return bytes;
 }
 
 /// The result of one check for new tickets.

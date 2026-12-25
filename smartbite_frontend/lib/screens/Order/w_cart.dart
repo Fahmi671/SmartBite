@@ -11,12 +11,16 @@ class CartScreen extends StatefulWidget {
   final String orderType;
   final String tableNumber;
 
+  /// The remark for the whole order. Null when adding items to an order that was already sent.
+  final TextEditingController? remarkController;
+
   const CartScreen({
     super.key,
     required this.cartItems,
     required this.orderType,
     required this.tableNumber,
     this.isAddingToExisting = false,
+    this.remarkController,
   });
 
   @override
@@ -25,6 +29,8 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
   bool _submitting = false;
+
+  String get _orderRemark => widget.remarkController?.text.trim() ?? '';
 
   /// Saves the new order on the server.
   Future<Map<String, dynamic>> _createOrder({
@@ -35,6 +41,7 @@ class _CartScreenState extends State<CartScreen> {
     final response = await ApiClient.post('/orders', {
       'order_type': orderType,
       'table_number': tableNumber,
+      'special_remark': _orderRemark.isEmpty ? null : _orderRemark,
       'items': items,
     });
     return ApiClient.decode(response);
@@ -183,6 +190,7 @@ class _CartScreenState extends State<CartScreen> {
         title: 'NEW ORDER TICKET',
         subtitle: subtitle,
         items: queuedTicketItems,
+        remark: _orderRemark,
       );
 
       if (mounted) {
@@ -211,8 +219,37 @@ class _CartScreenState extends State<CartScreen> {
           ? const Center(child: Text('Cart is empty'))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
-              itemCount: widget.cartItems.length,
+              itemCount: widget.cartItems.length + (widget.remarkController == null ? 0 : 1),
               itemBuilder: (context, index) {
+                if (index == widget.cartItems.length) {
+                  return Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Remark', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: widget.remarkController,
+                            maxLines: 3,
+                            maxLength: 255,
+                            decoration: InputDecoration(
+                              counterText: '',
+                              filled: true,
+                              fillColor: AppColors.background,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
                 final item = widget.cartItems[index];
                 final menuItem = item['item'] as Map<String, dynamic>;
                 final List<String> modifiers = (item['modifiers'] as List)

@@ -4,6 +4,7 @@ import 'package:smartbite_waiter/screens/Order/w_menu.dart';
 import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/confirm_dialog.dart';
 import 'package:smartbite_waiter/widgets/item_edit_sheet.dart';
 import 'package:smartbite_waiter/widgets/kitchen_ticket_dialog.dart';
 
@@ -214,29 +215,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
   }
 
-  /// Asks the waiter to confirm. Returns true when they agree.
-  Future<bool> _confirm(String title, String message, String confirmLabel) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('GO BACK')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(confirmLabel, style: const TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
-  }
-
   // Sends every change and the kitchen ticket in one request, so either all of it is saved or none.
   Future<void> _saveChanges() async {
     if (_items.isEmpty &&
-        !await _confirm('Cancel this order?', 'Every item was removed. The kitchen will be told to cancel it.', 'CANCEL ORDER')) {
+        !await confirmDialog(context, 'Cancel this order?', 'Every item was removed. The kitchen will be told to cancel it.', 'CANCEL ORDER')) {
       return;
     }
     if (!mounted) return;
@@ -508,7 +490,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       canPop: !_hasUnsavedChanges && !_mutating,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop || _mutating) return;
-        final discard = await _confirm('Discard changes?', 'Your changes to this order are not saved yet.', 'DISCARD');
+        final discard = await confirmDialog(context, 'Discard changes?', 'Your changes to this order are not saved yet.', 'DISCARD');
         if (discard && context.mounted) Navigator.pop(context);
       },
       child: Scaffold(
@@ -687,6 +669,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                           ),
                         ],
                       ),
+                      if ((_order!['SpecialRemark'] as String? ?? '').isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Order Remark', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        ),
+                        const SizedBox(height: 4),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _order!['SpecialRemark'] as String,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

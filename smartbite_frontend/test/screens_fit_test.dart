@@ -22,7 +22,7 @@ import 'package:smartbite_waiter/screens/Payment/w_receipt.dart';
 
 final _order = {
   'Order_ID': 'ORD00001', 'OrderType': 'Takeaway', 'TableNumber': null, 'OrderStatus': 'Open',
-  'TotalAmount': '1234.50', 'OrderDate': '2026-12-24', 'OrderTime': '20:30:00', 'ItemCount': 12,
+  'SpecialRemark': 'Bungkus asing', 'TotalAmount': '1234.50', 'OrderDate': '2026-12-24', 'OrderTime': '20:30:00', 'ItemCount': 12,
 };
 
 http.Response _answer(http.Request request) {
@@ -59,7 +59,7 @@ void main() {
     'kitchen home': const KitchenHomeScreen(),
     'stock': const IngredientStockHubScreen(),
     'menu': const MenuScreen(orderType: 'DineIn', tableNumber: '12'),
-    'cart': CartScreen(orderType: 'Takeaway', tableNumber: '', cartItems: [
+    'cart': CartScreen(orderType: 'Takeaway', tableNumber: '', remarkController: TextEditingController(text: 'Bungkus asing'), cartItems: [
       {'item': {'ItemName': 'Nasi Goreng Kampung', 'Price': '7.00', 'Modifiers': []}, 'quantity': 2, 'modifiers': <String>[], 'remark': '', 'total': 1234.5},
     ]),
     'order list': const OrderListScreen(),

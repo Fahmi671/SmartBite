@@ -39,6 +39,7 @@ class _MenuScreenState extends State<MenuScreen> {
   List<String> _categories = ['All'];
 
   final List<Map<String, dynamic>> _cartItems = [];
+  final _orderRemark = TextEditingController(); // kept here, so it stays when the waiter goes back for more items
   Timer? _refreshTimer;
   bool _refreshing = false;
 
@@ -52,6 +53,7 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _orderRemark.dispose();
     super.dispose();
   }
 
@@ -326,6 +328,7 @@ class _MenuScreenState extends State<MenuScreen> {
                       MaterialPageRoute(
                         builder: (context) => CartScreen(
                           cartItems: _cartItems,
+                          remarkController: widget.isAddingToExisting ? null : _orderRemark,
                           isAddingToExisting: widget.isAddingToExisting,
                           orderType: widget.orderType,
                           tableNumber: widget.tableNumber,

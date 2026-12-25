@@ -20,13 +20,14 @@ Future<void> showKitchenTicket(
   required String title,
   required String subtitle,
   required List<Map<String, dynamic>> items,
+  String remark = '',
 }) {
   return showDialog(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-      child: _KitchenTicketCard(title: title, subtitle: subtitle, items: items),
+      child: _KitchenTicketCard(title: title, subtitle: subtitle, items: items, remark: remark),
     ),
   );
 }
@@ -36,11 +37,13 @@ class _KitchenTicketCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<Map<String, dynamic>> items;
+  final String remark;
 
   const _KitchenTicketCard({
     required this.title,
     required this.subtitle,
     required this.items,
+    required this.remark,
   });
 
   @override
@@ -57,6 +60,10 @@ class _KitchenTicketCard extends StatelessWidget {
             Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 13, height: 1.4)),
             const SizedBox(height: 2),
             Text(printedAt, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            if (remark.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('ORDER NOTE: $remark', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            ],
             const SizedBox(height: 12),
             const _DashedDivider(),
             const SizedBox(height: 8),

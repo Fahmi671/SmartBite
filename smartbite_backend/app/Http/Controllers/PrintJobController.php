@@ -51,7 +51,7 @@ class PrintJobController extends Controller
     // Returns all unprinted jobs, oldest first, for the Kitchen Staff device to poll.
     public function pending()
     {
-        $jobs = PrintJob::where('Printed', false)->orderBy('CreatedAt')->get();
+        $jobs = PrintJob::with('order')->where('Printed', false)->orderBy('CreatedAt')->get();
 
         return response()->json($jobs->map(fn ($job) => $this->format($job)));
     }
@@ -77,6 +77,8 @@ class PrintJobController extends Controller
             'JobType' => $job->JobType,
             'Title' => $job->Title,
             'Subtitle' => $job->Subtitle,
+            // The remark for the whole order. Tickets with only the changes do not repeat it.
+            'Remark' => in_array($job->JobType, ['New Order', 'Reprint']) ? $job->order?->SpecialRemark : null,
             'Items' => $items,
         ];
     }

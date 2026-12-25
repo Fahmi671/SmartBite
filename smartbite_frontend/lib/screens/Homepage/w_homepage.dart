@@ -4,6 +4,7 @@ import 'package:smartbite_waiter/screens/Order/w_order_list.dart';
 import 'package:smartbite_waiter/screens/Auth/login.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/confirm_dialog.dart';
 
 /// Home screen for waiters: start a new order or open the order list.
 class HomeScreen extends StatelessWidget {
@@ -88,6 +89,7 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.logout, color: Colors.white),
                       tooltip: 'Log Out',
                       onPressed: () async {
+                        if (!await confirmDialog(context, 'Log Out?', null, 'LOG OUT')) return;
                         await ApiClient.logout();
                         if (!context.mounted) return;
                         Navigator.pushReplacement(

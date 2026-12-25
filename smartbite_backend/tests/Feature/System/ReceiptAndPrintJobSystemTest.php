@@ -129,6 +129,22 @@ class ReceiptAndPrintJobSystemTest extends SystemTestCase
         $this->apiAs($this->kitchen)->getJson('/api/print-jobs/pending')->assertJsonCount(0);
     }
 
+    public function test_kitchen_ticket_carries_the_order_remark(): void
+    {
+        $order = $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 1]], ['special_remark' => 'Bungkus asing']);
+        $this->assertDatabaseHas('Order', ['Order_ID' => $order['Order_ID'], 'SpecialRemark' => 'Bungkus asing']);
+        $this->apiAs($this->waiter)->getJson('/api/orders/'.$order['Order_ID'])->assertJsonPath('SpecialRemark', 'Bungkus asing');
+
+        foreach (['New Order', 'Reprint', 'Add-On'] as $type) {
+            $this->apiAs($this->waiter)->postJson('/api/print-jobs', [
+                'order_id' => $order['Order_ID'], 'job_type' => $type, 'title' => $type, 'items' => [['name' => 'Nasi Goreng', 'quantity' => 1]],
+            ])->assertCreated();
+        }
+        // Tickets with only the changes do not repeat it.
+        $jobs = $this->apiAs($this->kitchen)->getJson('/api/print-jobs/pending')->assertOk()->json();
+        $this->assertEquals(['New Order' => 'Bungkus asing', 'Reprint' => 'Bungkus asing', 'Add-On' => null], array_column($jobs, 'Remark', 'JobType'));
+    }
+
     public function test_print_job_payload_is_validated(): void
     {
         $order = $this->createOrder([['menu_item_id' => 'ITM001', 'quantity' => 1]]);

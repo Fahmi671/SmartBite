@@ -10,6 +10,7 @@ import 'package:smartbite_waiter/screens/Auth/login.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/services/kitchen_printing.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/confirm_dialog.dart';
 
 /// Home screen for kitchen staff. It also keeps the kitchen tickets printing.
 class KitchenHomeScreen extends StatefulWidget {
@@ -187,7 +188,9 @@ class _KitchenHomeScreenState extends State<KitchenHomeScreen> {
                     child: IconButton(
                       icon: const Icon(Icons.logout, color: Colors.white),
                       tooltip: 'Log Out',
-                      onPressed: () => _logOut(),
+                      onPressed: () async {
+                        if (await confirmDialog(context, 'Log Out?', null, 'LOG OUT') && mounted) _logOut();
+                      },
                     ),
                   ),
                 ],
