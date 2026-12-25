@@ -1,3 +1,4 @@
+@use('App\Support\IngredientStock')
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -281,10 +282,10 @@
                                 <td style="font-weight: 600;">{{ $ingredient->IngredientName }}</td>
                                 <td><span class="badge badge-produce">{{ $ingredient->category->CategoryName ?? '' }}</span></td>
                                 <td style="text-align: right; {{ $ingredient->isLowStock ? 'color: #ef4444;' : '' }} font-weight: 600; font-size: 1.05rem;">
-                                    {{ $ingredient->currentStock !== null ? number_format($ingredient->currentStock, 3) : '—' }}
+                                    {{ $ingredient->currentStock !== null ? IngredientStock::format($ingredient->currentStock, $ingredient->UnitOfMeasure) : '—' }}
                                     <span style="font-size: 0.85rem; font-weight: 400; {{ $ingredient->isLowStock ? '' : 'color: var(--text-muted);' }}">{{ $ingredient->UnitOfMeasure }}</span>
                                 </td>
-                                <td style="text-align: right; color: var(--text-muted);">{{ number_format($ingredient->MinimumTrigger, 3) }} <span style="font-size: 0.85rem;">{{ $ingredient->UnitOfMeasure }}</span></td>
+                                <td style="text-align: right; color: var(--text-muted);">{{ IngredientStock::format($ingredient->MinimumTrigger, $ingredient->UnitOfMeasure) }} <span style="font-size: 0.85rem;">{{ $ingredient->UnitOfMeasure }}</span></td>
                                 <td style="text-align: center;">
                                     @if ($ingredient->currentStock === null)
                                         <span style="background-color: #f1f5ec; color: var(--text-muted); padding: 6px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700;">No data today</span>
@@ -321,9 +322,9 @@
                                 <tr>
                                     <td>{{ $item->IngredientName }}</td><td>{{ $item->UnitOfMeasure }}</td>
                                     @foreach (['opening', 'restocks', 'closing', 'waste'] as $field)
-                                        <td>{{ $day->$field === null ? '—' : number_format($day->$field, 3) }}</td>
+                                        <td>{{ $day->$field === null ? '—' : IngredientStock::format($day->$field, $item->UnitOfMeasure) }}</td>
                                     @endforeach
-                                    <td>@if ($day->consumption === null)<span class="pending">Awaiting close</span>@else{{ number_format($day->consumption, 3) }}@endif</td>
+                                    <td>@if ($day->consumption === null)<span class="pending">Awaiting close</span>@else{{ IngredientStock::format($day->consumption, $item->UnitOfMeasure) }}@endif</td>
                                 </tr>
                             @endforeach
                         </tbody>

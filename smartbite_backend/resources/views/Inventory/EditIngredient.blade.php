@@ -1,3 +1,4 @@
+@use('App\Support\IngredientStock')
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -252,12 +253,12 @@
                     <div style="display: flex; gap: 16px;">
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Current Stock</label>
-                            <input type="text" class="form-input" value="{{ $currentStock === null ? 'No count yet' : number_format($currentStock, 3) }}" disabled>
+                            <input type="text" class="form-input" value="{{ $currentStock === null ? 'No count yet' : IngredientStock::format($currentStock, $ingredient->UnitOfMeasure) }}" disabled>
                             <small style="color: var(--text-muted);">Counted by the kitchen</small>
                         </div>
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Min. Trigger</label>
-                            <input type="number" step="0.001" name="min_trigger" class="form-input" value="{{ old('min_trigger', $ingredient->MinimumTrigger) }}">
+                            <input type="number" step="0.001" name="min_trigger" class="form-input" value="{{ old('min_trigger', $ingredient->UnitOfMeasure === 'pcs' ? (int) $ingredient->MinimumTrigger : $ingredient->MinimumTrigger) }}">
                         </div>
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Unit</label>

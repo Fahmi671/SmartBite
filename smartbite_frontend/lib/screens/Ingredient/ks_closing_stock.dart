@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/quantity.dart';
 
 /// Kitchen staff enter how much of each ingredient is left after closing.
 class ClosingStockScreen extends StatefulWidget {
@@ -22,7 +23,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     super.initState();
     _controllers = widget.ingredients
         .map((ingredient) => TextEditingController(
-              text: (ingredient['closingQty'] as num?)?.toStringAsFixed(3) ?? '',
+              text: ingredient['closingQty'] == null ? '' : quantityText(ingredient['closingQty'] as num, ingredient['unit']),
             ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
@@ -58,7 +59,11 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
       if (value == null || !value.isFinite || value < 0 || value > maxClosing) {
         _errors[i] = maxClosing < 0
             ? 'Waste exceeds stock. Check opening and restocks.'
-            : 'Must be between 0 and ${maxClosing.toStringAsFixed(3)} after waste';
+            : 'Must be between 0 and ${quantityText(maxClosing, ingredient['unit'])} after waste';
+        hasError = true;
+        parsedValues.add(0);
+      } else if (isHalfPiece(value, ingredient['unit'])) {
+        _errors[i] = 'Enter a whole number';
         hasError = true;
         parsedValues.add(0);
       } else {
@@ -90,7 +95,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
         ingredient['closingQty'] = parsedValues[i];
 
         final consumed = consumption[ingredient['id']] ?? 0.0;
-        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(3)} ${ingredient['unit']} consumed');
+        buffer.writeln('${ingredient['name']}: ${quantityText(consumed, ingredient['unit'])} ${ingredient['unit']} consumed');
       }
 
       if (!mounted) return;
@@ -153,7 +158,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         Text(
-                          'Opening ${(ingredient['openingQty'] as num?)?.toStringAsFixed(3) ?? 'not saved'} + Restock ${(ingredient['restockToday'] as num).toStringAsFixed(3)} − Waste ${(ingredient['wasteToday'] as num).toStringAsFixed(3)} ${ingredient['unit']}',
+                          'Opening ${ingredient['openingQty'] == null ? 'not saved' : quantityText(ingredient['openingQty'] as num, ingredient['unit'])} + Restock ${quantityText(ingredient['restockToday'] as num, ingredient['unit'])} − Waste ${quantityText(ingredient['wasteToday'] as num, ingredient['unit'])} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],
@@ -164,7 +169,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
                     flex: 1,
                     child: TextField(
                       controller: _controllers[index],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: TextInputType.numberWithOptions(decimal: ingredient['unit'] != 'pcs'),
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
                         labelText: 'Closing Qty',

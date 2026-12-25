@@ -221,6 +221,34 @@ class StockAndWasteSystemTest extends SystemTestCase
         $this->assertSame(2.149, \App\Support\IngredientStock::currentLevels('ING001')->get('ING001'));
     }
 
+    public function test_pcs_are_whole_numbers_and_kg_keeps_decimals(): void
+    {
+        DB::table('Ingredient')->where('Ingredient_ID', 'ING001')->update(['UnitOfMeasure' => 'pcs', 'MinimumTrigger' => 30]);
+        DB::table('Ingredient')->where('Ingredient_ID', 'ING002')->update(['UnitOfMeasure' => 'kg']);
+        $day = fn (float $pcs, float $kg) => [['ingredient_id' => 'ING001', 'quantity' => $pcs], ['ingredient_id' => 'ING002', 'quantity' => $kg]];
+
+        $this->opening($day(60.5, 4.125))->assertUnprocessable();
+        $this->opening($day(60, 4.125))->assertOk();
+        $this->restock('ING001', 0.5)->assertUnprocessable();
+        $this->restock('ING001', 5)->assertOk();
+        $this->waste('ING001', 1.5)->assertUnprocessable();
+        $this->waste('ING001', 3)->assertCreated();
+        $this->waste('ING002', 0.125)->assertCreated();
+        $this->closing($day(20.5, 1.25))->assertUnprocessable();
+        $this->closing($day(20, 1.25))->assertOk();
+
+        $page = fn (string $url) => preg_replace('/\s+/', ' ', strip_tags(str_replace('<td', ' <td', $this->actingAs($this->manager)->get($url)->assertOk()->getContent())));
+        $inventory = $page('/inventory?date=2026-10-28');
+        // Opening, restocks, closing, waste, consumed.
+        $this->assertMatchesRegularExpression('/ pcs 60 5 20 3 42 /', $inventory);
+        $this->assertMatchesRegularExpression('/ kg 4\.125 0\.000 1\.250 0\.125 2\.750 /', $inventory);
+        $this->assertStringContainsString(' 20 pcs 30 pcs ', $inventory); // current stock and minimum
+        $waste = $page('/analytics?category=waste&waste_period=weekly&waste_date=2026-10-28');
+        $this->assertStringContainsString(' 3 pcs ', $waste);
+        $this->assertStringContainsString(' 0.125 kg ', $waste);
+        $this->actingAs($this->manager)->get('/inventory/ING001/edit')->assertOk()->assertSee('value="20"', false)->assertSee('value="30"', false);
+    }
+
     public function test_decimal_stock_balance_is_accepted(): void
     {
         $this->opening([['ingredient_id' => 'ING001', 'quantity' => 0.1]])->assertOk();

@@ -24,6 +24,8 @@ class WasteController extends Controller
             'reason' => 'required|in:'.implode(',', self::REASONS),
         ]);
 
+        IngredientStock::assertWholePieces([$validated['ingredient_id'] => $validated['quantity']]);
+
         $date = IngredientStock::workingDay()->toDateString();
         $wasteLog = IngredientStock::recordChange(
             [$validated['ingredient_id']], $date,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/quantity.dart';
 
 /// Kitchen staff record ingredients that were thrown away, and why.
 class LogWasteScreen extends StatefulWidget {
@@ -47,7 +48,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                   TextField(
                     controller: controller,
                     autofocus: true,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: TextInputType.numberWithOptions(decimal: ingredient['unit'] != 'pcs'),
                     decoration: InputDecoration(
                       labelText: 'Quantity Wasted (${ingredient['unit']})',
                       errorText: error,
@@ -89,6 +90,10 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                             setDialogState(() => error = 'Enter a quantity greater than 0');
                             return;
                           }
+                          if (isHalfPiece(value, ingredient['unit'])) {
+                            setDialogState(() => error = 'Enter a whole number');
+                            return;
+                          }
 
                           setDialogState(() => saving = true);
                           try {
@@ -100,7 +105,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                             scaffoldMessenger.showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Logged $value ${ingredient['unit']} waste for ${ingredient['name']} ($selectedReason)',
+                                  'Logged ${quantityText(value, ingredient['unit'])} ${ingredient['unit']} waste for ${ingredient['name']} ($selectedReason)',
                                 ),
                               ),
                             );
@@ -155,7 +160,7 @@ class _LogWasteScreenState extends State<LogWasteScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Waste Today: ${(ingredient['wasteToday'] as num).toStringAsFixed(3)} ${ingredient['unit']}',
+                          'Waste Today: ${quantityText(ingredient['wasteToday'] as num, ingredient['unit'])} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ],

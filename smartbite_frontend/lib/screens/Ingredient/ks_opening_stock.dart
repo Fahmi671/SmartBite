@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/quantity.dart';
 
 /// Kitchen staff enter how much of each ingredient there is before opening.
 class OpeningStockScreen extends StatefulWidget {
@@ -21,9 +22,10 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
   void initState() {
     super.initState();
     _controllers = widget.ingredients
-        .map((ingredient) => TextEditingController(
-              text: ((ingredient['openingQty'] ?? ingredient['previousClosing']) as num?)?.toStringAsFixed(3) ?? '',
-            ))
+        .map((ingredient) {
+          final quantity = (ingredient['openingQty'] ?? ingredient['previousClosing']) as num?;
+          return TextEditingController(text: quantity == null ? '' : quantityText(quantity, ingredient['unit']));
+        })
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
   }
@@ -36,14 +38,14 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     super.dispose();
   }
 
-  // e.g. "Last closing: 4.00 (25 Oct)", so staff can see how old the filled-in number is.
+  // e.g. "Last closing: 4.000 (25 Oct)", so staff can see how old the filled-in number is.
   String _lastClosingLabel(Map<String, dynamic> ingredient) {
     final quantity = ingredient['previousClosing'] as num?;
     final date = DateTime.tryParse(ingredient['previousClosingDate']?.toString() ?? '');
     if (quantity == null) return 'Never counted at closing';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final day = date == null ? '' : ' (${date.day} ${months[date.month - 1]})';
-    return 'Last closing: ${quantity.toStringAsFixed(3)}$day';
+    return 'Last closing: ${quantityText(quantity, ingredient['unit'])}$day';
   }
 
   /// Checks every quantity, then saves them all together.
@@ -55,6 +57,10 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
       final value = double.tryParse(_controllers[i].text);
       if (value == null || value < 0) {
         _errors[i] = 'Enter a valid non-negative quantity';
+        hasError = true;
+        parsedValues.add(0);
+      } else if (isHalfPiece(value, widget.ingredients[i]['unit'])) {
+        _errors[i] = 'Enter a whole number';
         hasError = true;
         parsedValues.add(0);
       } else {
@@ -147,7 +153,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
                     flex: 1,
                     child: TextField(
                       controller: _controllers[index],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: TextInputType.numberWithOptions(decimal: ingredient['unit'] != 'pcs'),
                       textAlign: TextAlign.center,
                       decoration: InputDecoration(
                         labelText: 'Opening Qty',

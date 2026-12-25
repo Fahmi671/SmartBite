@@ -15,6 +15,24 @@ class IngredientStock
     /** The working day a StockHistoryLog row belongs to. LogDate/LogTime keep the real clock time. Same rule in export_from_db.py. */
     public const WORK_DATE = '(CASE WHEN "LogTime" < \'02:00:00\' THEN "LogDate" - 1 ELSE "LogDate" END)';
 
+    // How an amount is shown: pcs are whole numbers, kg and L have 3 decimals.
+    public static function format(float|string $quantity, ?string $unit): string
+    {
+        return number_format((float) $quantity, $unit === 'pcs' ? 0 : 3);
+    }
+
+    // Stops half pieces. The quantities are listed by ingredient ID.
+    public static function assertWholePieces(array $quantities): void
+    {
+        $pieces = DB::table('Ingredient')->where('UnitOfMeasure', 'pcs')
+            ->whereIn('Ingredient_ID', array_keys($quantities))->pluck('IngredientName', 'Ingredient_ID');
+        foreach ($pieces as $id => $name) {
+            if (fmod((float) $quantities[$id], 1) != 0) {
+                throw ValidationException::withMessages(['quantity' => "$name is counted in pcs. Enter a whole number."]);
+            }
+        }
+    }
+
     /** Current working day. Service runs past midnight, so anything before 2 AM is still the day before. */
     public static function workingDay(): Carbon
     {

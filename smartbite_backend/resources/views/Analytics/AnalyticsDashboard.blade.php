@@ -1,3 +1,4 @@
+@use('App\Support\IngredientStock')
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -451,7 +452,7 @@
                                 @php($ingredient = $entries->first()->ingredient)
                                 <tr>
                                     <td>{{ $ingredient?->IngredientName ?? $ingredientId }}</td>
-                                    <td>{{ number_format($entries->sum('QuantityWaste'), 3) }} {{ $ingredient?->UnitOfMeasure }}</td>
+                                    <td>{{ IngredientStock::format($entries->sum('QuantityWaste'), $ingredient?->UnitOfMeasure) }} {{ $ingredient?->UnitOfMeasure }}</td>
                                     <td>{{ $entries->count() }}</td>
                                 </tr>
                             @endforeach
@@ -472,7 +473,7 @@
                                     <tr onmouseover="this.style.backgroundColor='#f6f9f1'" onmouseout="this.style.backgroundColor='transparent'">
                                         @if ($wastePeriod !== 'daily')<td>{{ $log->LogDate->format('j M Y') }}</td>@endif
                                         <td>{{ $log->ingredient->IngredientName ?? 'Unknown' }}</td>
-                                        <td>{{ number_format($log->QuantityWaste, 3) }} {{ $log->ingredient->UnitOfMeasure ?? '' }}</td>
+                                        <td>{{ IngredientStock::format($log->QuantityWaste, $log->ingredient?->UnitOfMeasure) }} {{ $log->ingredient->UnitOfMeasure ?? '' }}</td>
                                         <td>{{ $log->Reason }}</td>
                                     </tr>
                                 @endforeach

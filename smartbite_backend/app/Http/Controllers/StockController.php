@@ -68,6 +68,7 @@ class StockController extends Controller
         $entries = $validated['entries'];
         $ids = array_column($entries, 'ingredient_id');
         $this->assertIngredientsExist($ids);
+        IngredientStock::assertWholePieces(array_column($entries, 'quantity', 'ingredient_id'));
 
         $today = IngredientStock::workingDay()->toDateString();
         $now = now();
@@ -102,6 +103,7 @@ class StockController extends Controller
             'quantity' => 'required|numeric|min:0.001|max:999999.99',
         ], ['quantity.max' => 'The quantity is too high.']);
 
+        IngredientStock::assertWholePieces([$validated['ingredient_id'] => $validated['quantity']]);
         $this->createLog($validated['ingredient_id'], 'Restock', $validated['quantity']);
 
         return response()->json(['message' => 'Restock logged.']);
@@ -119,6 +121,7 @@ class StockController extends Controller
         $entries = $validated['entries'];
         $ids = array_values(array_unique(array_column($entries, 'ingredient_id')));
         $this->assertIngredientsExist($ids);
+        IngredientStock::assertWholePieces(array_column($entries, 'quantity', 'ingredient_id'));
 
         $today = IngredientStock::workingDay()->toDateString();
 

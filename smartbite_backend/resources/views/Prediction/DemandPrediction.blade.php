@@ -319,7 +319,8 @@
             const body = byId('predictionTableBody');
             body.replaceChildren();
             for (const item of data.results) {
-                const amount = (quantity) => quantity.toFixed(3) + ' ' + item.Unit;
+                // Pcs are whole numbers. A predicted half piece is rounded up, because it cannot be bought.
+                const amount = (quantity) => (item.Unit === 'pcs' ? Math.ceil(quantity) : quantity.toFixed(3)) + ' ' + item.Unit;
                 const row = body.insertRow();
                 const name = addCell(row, item.Ingredient);
                 if (item.RarelyUsed) addTag(name, 'Rarely used', 'tag-rare');

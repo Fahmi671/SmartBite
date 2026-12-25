@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
+import 'package:smartbite_waiter/widgets/quantity.dart';
 
 /// Kitchen staff record ingredients that were bought during the day.
 class LogRestockScreen extends StatefulWidget {
@@ -40,7 +41,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
               content: TextField(
                 controller: controller,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: TextInputType.numberWithOptions(decimal: ingredient['unit'] != 'pcs'),
                 decoration: InputDecoration(
                   labelText: 'Quantity Received (${ingredient['unit']})',
                   errorText: error,
@@ -65,6 +66,10 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
                             setDialogState(() => error = 'Enter a quantity greater than 0');
                             return;
                           }
+                          if (isHalfPiece(value, ingredient['unit'])) {
+                            setDialogState(() => error = 'Enter a whole number');
+                            return;
+                          }
 
                           setDialogState(() => saving = true);
                           try {
@@ -74,7 +79,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
                             });
                             if (context.mounted) Navigator.pop(context);
                             scaffoldMessenger.showSnackBar(
-                              SnackBar(content: Text('Logged +$value ${ingredient['unit']} restock for ${ingredient['name']}')),
+                              SnackBar(content: Text('Logged +${quantityText(value, ingredient['unit'])} ${ingredient['unit']} restock for ${ingredient['name']}')),
                             );
                           } on OrderServiceException catch (e) {
                             setDialogState(() {
@@ -127,7 +132,7 @@ class _LogRestockScreenState extends State<LogRestockScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Restock Today: ${(ingredient['restockToday'] as num).toStringAsFixed(3)} ${ingredient['unit']}',
+                          'Restock Today: ${quantityText(ingredient['restockToday'] as num, ingredient['unit'])} ${ingredient['unit']}',
                           style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),
                         ),
                       ],

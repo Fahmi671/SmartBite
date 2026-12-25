@@ -116,15 +116,20 @@ class IngredientController extends Controller
     // Checks the form. The first stock count is only required when adding.
     private function validated(Request $request, bool $requireInitialStock): array
     {
+        // Pcs are whole numbers, kg and L may have decimals.
+        $amount = 'numeric|min:0|max:999999.99'.($request->input('unit') === 'pcs' ? '|multiple_of:1' : '');
+
         return $request->validate([
             'ingredient_name' => 'required|string|max:100',
             'category_id' => 'required|exists:Category,Category_ID',
-            'min_trigger' => 'required|numeric|min:0|max:999999.99',
+            'min_trigger' => 'required|'.$amount,
             'unit' => 'required|string|max:20',
-            'initial_stock' => $requireInitialStock ? 'required|numeric|min:0|max:999999.99' : 'nullable|numeric|min:0|max:999999.99',
+            'initial_stock' => ($requireInitialStock ? 'required|' : 'nullable|').$amount,
         ], [
             'min_trigger.max' => 'The minimum trigger is too high.',
             'initial_stock.max' => 'The initial stock is too high.',
+            'min_trigger.multiple_of' => 'An ingredient in pcs needs a whole number for the minimum trigger.',
+            'initial_stock.multiple_of' => 'An ingredient in pcs needs a whole number for the initial stock.',
         ]);
     }
 

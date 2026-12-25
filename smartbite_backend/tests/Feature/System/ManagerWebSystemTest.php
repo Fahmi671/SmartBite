@@ -336,6 +336,10 @@ class ManagerWebSystemTest extends SystemTestCase
             'initial_stock' => 30,
         ])->assertRedirect('/inventory');
 
+        // Half pieces are refused.
+        $manager->post('/inventory/add', ['ingredient_name' => 'Tofu', 'category_id' => 'CAT002', 'unit' => 'pcs', 'min_trigger' => 1.5, 'initial_stock' => 2.5])
+            ->assertSessionHasErrors(['min_trigger', 'initial_stock']);
+
         $this->assertDatabaseHas('Ingredient', ['Ingredient_ID' => 'ING003', 'IngredientName' => 'Egg']);
         $this->assertDatabaseHas('StockHistoryLog', [
             'Ingredient_ID' => 'ING003',
