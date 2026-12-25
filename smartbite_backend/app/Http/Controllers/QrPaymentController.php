@@ -20,31 +20,38 @@ class QrPaymentController extends Controller
     // Saves the uploaded QR image. There is only one, so a new image replaces the old one.
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $request->validate([
             'qr_image' => 'required|image|max:5120',
         ]);
 
-        // Stored without a host so it loads from any address, including phones.
-        $path = $request->file('qr_image')->store('qr-codes', 'public');
-        $url = '/storage/'.$path;
-
-        $qrPayment = QrPayment::first();
-        if ($qrPayment) {
-            $qrPayment->update(['QRImage' => $url, 'Manager_User_ID' => Auth::id()]);
-        } else {
-            QrPayment::create(['QR_ID' => 'QR0001', 'Manager_User_ID' => Auth::id(), 'QRImage' => $url]);
-        }
+        // The picture itself is kept in the database as text, so it is not lost when the server restarts.
+        $file = $request->file('qr_image');
+        QrPayment::updateOrCreate(['QR_ID' => 'QR0001'], [
+            'Manager_User_ID' => Auth::id(),
+            'QRImage' => 'data:'.$file->getMimeType().';base64,'.base64_encode($file->get()),
+        ]);
 
         return redirect('/qr-payment')->with('success', 'QR Code saved successfully!');
     }
 
     /**
-     * API: Waiter reads the current QR image to display during QR Pay checkout.
+     * API: Waiter reads the address of the current QR image to display during QR Pay checkout.
+     * The address changes with every new picture, so a phone never shows an old one.
      */
     public function apiShow()
     {
-        $qrPayment = QrPayment::first();
+        // The database works out this short code itself, so the whole picture is not sent just for its address.
+        $version = QrPayment::selectRaw('md5("QRImage") as version')->value('version');
 
-        return response()->json(['QRImage' => $qrPayment->QRImage ?? null]);
+        return response()->json(['QRImage' => $version ? '/api/qr-image?v='.$version : null]);
+    }
+
+    // API: the picture itself. It needs no login, because every customer may scan it.
+    public function image()
+    {
+        $image = QrPayment::value('QRImage') ?? abort(404);
+        [$type, $data] = explode(';base64,', substr($image, strlen('data:')), 2);
+
+        return response(base64_decode($data), 200, ['Content-Type' => $type]);
     }
 }

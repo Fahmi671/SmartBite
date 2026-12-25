@@ -5,7 +5,6 @@ namespace Tests\Feature\System;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Tests\SystemTestCase;
 
 class ManagerWebSystemTest extends SystemTestCase
@@ -620,30 +619,23 @@ class ManagerWebSystemTest extends SystemTestCase
 
     public function test_manager_can_upload_and_replace_the_payment_qr_image(): void
     {
-        Storage::fake('public');
+        $addresses = [];
+        // The second upload replaces the first one instead of adding another.
+        foreach (['qr.png' => 'image/png', 'qr2.jpg' => 'image/jpeg'] as $name => $type) {
+            $picture = UploadedFile::fake()->image($name, 200, 200);
+            $this->actingAs($this->manager)->post('/qr-payment', ['qr_image' => $picture])->assertRedirect('/qr-payment');
+            $this->assertSame(['QR0001'], DB::table('QRPayment')->pluck('QR_ID')->all());
 
-        $this->actingAs($this->manager)
-            ->post('/qr-payment', ['qr_image' => UploadedFile::fake()->image('qr.png', 200, 200)])
-            ->assertRedirect('/qr-payment');
+            // The manager's page shows it.
+            $this->get('/qr-payment')->assertOk()
+                ->assertSee('src="data:'.$type.';base64,'.base64_encode($picture->get()).'"', false);
 
-        $qr = DB::table('QRPayment')->first();
-        $this->assertSame('QR0001', $qr->QR_ID);
-        $this->assertNotNull($qr->QRImage);
-
-        $this->actingAs($this->manager)->get('/qr-payment')->assertOk();
-
-        // The waiter app reads the same image through the API.
-        $this->apiAs($this->waiter)
-            ->getJson('/api/qr-payment')
-            ->assertOk()
-            ->assertJsonPath('QRImage', $qr->QRImage);
-
-        // Uploading again replaces the single row instead of adding another.
-        $this->actingAs($this->manager)
-            ->post('/qr-payment', ['qr_image' => UploadedFile::fake()->image('qr2.png', 200, 200)])
-            ->assertRedirect('/qr-payment');
-
-        $this->assertSame(1, DB::table('QRPayment')->count());
+            // The waiter app gets its address, then opens exactly the same picture.
+            $addresses[] = $address = $this->apiAs($this->waiter)->getJson('/api/qr-payment')->assertOk()->json('QRImage');
+            $opened = $this->get($address)->assertOk()->assertHeader('Content-Type', $type);
+            $this->assertSame($picture->get(), $opened->getContent());
+        }
+        $this->assertNotSame(...$addresses);
     }
 
     public function test_qr_upload_requires_an_image(): void

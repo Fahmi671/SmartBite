@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [ApiAuthController::class, 'login']);
 Route::post('/logout', [ApiAuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::get('/qr-image', [QrPaymentController::class, 'image']);
 
 Route::middleware(['auth:sanctum', 'user-status', 'save-once'])->group(function () {
     // Waiter (ordering) and Kitchen Staff (availability screen) both read the menu.

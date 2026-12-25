@@ -122,8 +122,7 @@ def show_errors(df: pd.DataFrame, one: pd.DataFrame, seven: pd.DataFrame):
         f"Next {OPERATIONS} operations": seven[seven.index.isin(regular)],
     }
 
-    print(f"\nAccuracy for {len(regular)} regularly used ingredients (lower is better)\n")
-    print(" " * 16 + "".join(f"{title:>24}" for title in results))
+    print("\n" + " " * 16 + "".join(f"{title:>24}" for title in results))
     print(" " * 16 + f"{'Error':>14}{'MAPE':>10}" * len(results))
     for name in ["Mix (used)", "XGBoost alone", "Usual weekday", "7-day average"]:
         numbers = "".join(f"{typical_error(tested, name):>14.1%}{mape(tested, name):>10.1%}" for tested in results.values())
@@ -133,8 +132,6 @@ def show_errors(df: pd.DataFrame, one: pd.DataFrame, seven: pd.DataFrame):
     for title, tested in results.items():
         result = mape(tested, "Mix (used)")
         print(f"  {title}: {result:.1%} - {'MET' if result < TARGET_MAPE else 'NOT MET'}")
-    print("\nError = total missed / total used for each ingredient, then the middle ingredient.")
-    print("MAPE  = average % missed of all predictions. Very small quantities push it up.")
 
 
 def main():
@@ -145,7 +142,6 @@ def main():
     print(f"Tested on the newest {TEST_DAYS} working days, from {test_dates[0]:%d %b %Y}")
 
     settings = find_best_settings(df[df["date"] < test_dates[0]])
-    print(f"Best settings: {settings}")
     show_errors(df, *predict_test_days(df, test_dates, settings))
 
     # The saved model learns from every day, including the test days.
@@ -153,9 +149,6 @@ def main():
     model = new_model(**settings).fit(learn[FEATURES], target(learn))
     joblib.dump(model, MODEL_PATH)
 
-    print("\nWhat XGBoost looked at most:")
-    importance = pd.Series(model.feature_importances_, FEATURES).sort_values(ascending=False)
-    print(importance.map("{:.0%}".format).to_string())
     print(f"\nSaved {MODEL_PATH.name}")
 
 

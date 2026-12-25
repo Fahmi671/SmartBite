@@ -69,19 +69,6 @@ class MenuAndQrSystemTest extends SystemTestCase
             ->getJson('/api/qr-payment')
             ->assertOk()
             ->assertJsonPath('QRImage', null);
-    }
-
-    public function test_waiter_gets_the_uploaded_qr_image(): void
-    {
-        DB::table('QRPayment')->insert([
-            'QR_ID' => 'QR0001',
-            'Manager_User_ID' => 'M001',
-            'QRImage' => '/storage/qr-codes/counter-qr.png',
-        ]);
-
-        $this->apiAs($this->waiter)
-            ->getJson('/api/qr-payment')
-            ->assertOk()
-            ->assertJsonPath('QRImage', '/storage/qr-codes/counter-qr.png');
+        $this->get('/api/qr-image')->assertNotFound();
     }
 }
