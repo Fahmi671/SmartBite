@@ -269,7 +269,6 @@ class _PrintingService extends TaskHandler {
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
-    await ApiConfig.load();
     _signedIn = await KitchenSession.restore();
   }
 

@@ -30,7 +30,7 @@ class StockHistoryLog extends Model
     {
         return [
             'LogDate' => 'date',
-            'Quantity' => 'decimal:2',
+            'Quantity' => 'decimal:3',
         ];
     }
 

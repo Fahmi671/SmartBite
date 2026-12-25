@@ -80,10 +80,10 @@ class ManagerWebSystemTest extends SystemTestCase
         }
         $url = '/analytics?category=waste&waste_date=2026-11-01&waiter_id=W002&waste_period=';
         $weekly = $this->actingAs($this->manager)->get($url.'weekly')->assertOk()->assertSee('Weekly Waste Log')
-            ->assertSee('3.25 kg')->assertSee('0.50 kg');
+            ->assertSee('3.250 kg')->assertSee('0.500 kg');
         $this->assertSame(['WST3', 'WST2', 'WST1'], $weekly->viewData('wasteLogs')->pluck('WasteLog_ID')->all());
         $monthly = $this->get($url.'monthly')->assertOk()->assertSee('Monthly Waste Log')
-            ->assertSee('5.00 kg')->assertSee('4.00 kg');
+            ->assertSee('5.000 kg')->assertSee('4.000 kg');
         $this->assertSame(['WST5', 'WST4', 'WST3'], $monthly->viewData('wasteLogs')->pluck('WasteLog_ID')->all());
         $this->get('/analytics?category=waste&waste_period=monthly&waste_date=2026-09-12')
             ->assertOk()->assertSee('No kitchen waste was logged for this period.');

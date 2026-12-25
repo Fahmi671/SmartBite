@@ -245,11 +245,11 @@
                     <div style="display: flex; gap: 16px;">
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Initial Stock</label>
-                            <input type="number" step="0.01" name="initial_stock" value="{{ old('initial_stock') }}" class="form-input" placeholder="0.00">
+                            <input type="number" step="0.001" name="initial_stock" value="{{ old('initial_stock') }}" class="form-input" placeholder="0.000">
                         </div>
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Min. Trigger</label>
-                            <input type="number" step="0.01" name="min_trigger" value="{{ old('min_trigger') }}" class="form-input" placeholder="0.00">
+                            <input type="number" step="0.001" name="min_trigger" value="{{ old('min_trigger') }}" class="form-input" placeholder="0.000">
                         </div>
                         <div class="form-group" style="flex: 1;">
                             <label class="form-label">Unit</label>

@@ -22,7 +22,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     super.initState();
     _controllers = widget.ingredients
         .map((ingredient) => TextEditingController(
-              text: (ingredient['closingQty'] as num?)?.toStringAsFixed(2) ?? '',
+              text: (ingredient['closingQty'] as num?)?.toStringAsFixed(3) ?? '',
             ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
@@ -52,13 +52,13 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
       }
       final double restock = (ingredient['restockToday'] as num).toDouble();
       final double waste = (ingredient['wasteToday'] as num).toDouble();
-      final maxClosing = double.parse((opening + restock - waste).toStringAsFixed(2));
+      final maxClosing = double.parse((opening + restock - waste).toStringAsFixed(3));
       final value = double.tryParse(_controllers[i].text);
 
       if (value == null || !value.isFinite || value < 0 || value > maxClosing) {
         _errors[i] = maxClosing < 0
             ? 'Waste exceeds stock. Check opening and restocks.'
-            : 'Must be between 0 and ${maxClosing.toStringAsFixed(2)} after waste';
+            : 'Must be between 0 and ${maxClosing.toStringAsFixed(3)} after waste';
         hasError = true;
         parsedValues.add(0);
       } else {
@@ -90,7 +90,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
         ingredient['closingQty'] = parsedValues[i];
 
         final consumed = consumption[ingredient['id']] ?? 0.0;
-        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(2)} ${ingredient['unit']} consumed');
+        buffer.writeln('${ingredient['name']}: ${consumed.toStringAsFixed(3)} ${ingredient['unit']} consumed');
       }
 
       if (!mounted) return;
@@ -153,7 +153,7 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
                         Text(
-                          'Opening ${(ingredient['openingQty'] as num?)?.toStringAsFixed(2) ?? 'not saved'} + Restock ${(ingredient['restockToday'] as num).toStringAsFixed(2)} − Waste ${(ingredient['wasteToday'] as num).toStringAsFixed(2)} ${ingredient['unit']}',
+                          'Opening ${(ingredient['openingQty'] as num?)?.toStringAsFixed(3) ?? 'not saved'} + Restock ${(ingredient['restockToday'] as num).toStringAsFixed(3)} − Waste ${(ingredient['wasteToday'] as num).toStringAsFixed(3)} ${ingredient['unit']}',
                           style: const TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],

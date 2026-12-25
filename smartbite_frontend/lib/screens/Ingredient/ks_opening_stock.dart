@@ -22,7 +22,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     super.initState();
     _controllers = widget.ingredients
         .map((ingredient) => TextEditingController(
-              text: ((ingredient['openingQty'] ?? ingredient['previousClosing']) as num?)?.toStringAsFixed(2) ?? '',
+              text: ((ingredient['openingQty'] ?? ingredient['previousClosing']) as num?)?.toStringAsFixed(3) ?? '',
             ))
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
@@ -43,7 +43,7 @@ class _OpeningStockScreenState extends State<OpeningStockScreen> {
     if (quantity == null) return 'Never counted at closing';
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final day = date == null ? '' : ' (${date.day} ${months[date.month - 1]})';
-    return 'Last closing: ${quantity.toStringAsFixed(2)}$day';
+    return 'Last closing: ${quantity.toStringAsFixed(3)}$day';
   }
 
   /// Checks every quantity, then saves them all together.

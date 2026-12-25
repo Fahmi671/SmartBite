@@ -29,7 +29,7 @@ class WasteLog extends Model
     protected function casts(): array
     {
         return [
-            'QuantityWaste' => 'decimal:2',
+            'QuantityWaste' => 'decimal:3',
             'LogDate' => 'date',
         ];
     }

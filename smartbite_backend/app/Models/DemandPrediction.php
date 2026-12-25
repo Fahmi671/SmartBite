@@ -31,8 +31,8 @@ class DemandPrediction extends Model
         return [
             'PredictionDate' => 'date',
             'TargetDate' => 'date',
-            'PredictedQuantity' => 'decimal:2',
-            'RecommendedPurchaseAmount' => 'decimal:2',
+            'PredictedQuantity' => 'decimal:3',
+            'RecommendedPurchaseAmount' => 'decimal:3',
         ];
     }
 

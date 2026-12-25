@@ -44,7 +44,7 @@ class IngredientStock
                         'entries' => "Save opening stock for {$day->ingredient_id} before closing stock.",
                     ]);
                 }
-                if ($day->opening !== null && round($day->opening + $day->restocks - $day->waste - ($day->closing ?? 0), 2) < 0) {
+                if ($day->opening !== null && round($day->opening + $day->restocks - $day->waste - ($day->closing ?? 0), 3) < 0) {
                     throw ValidationException::withMessages([
                         'entries' => "Stock does not reconcile for {$day->ingredient_id}. Opening plus restocks must cover closing plus waste.",
                     ]);
@@ -84,7 +84,7 @@ class IngredientStock
             ->selectSub($movements('WasteLog')->selectRaw('SUM(m."QuantityWaste")'), 'waste');
 
         return $levels->get()->mapWithKeys(fn ($row) => [
-            $row->Ingredient_ID => max(0, round($row->Quantity + $row->restocks - $row->waste, 2)),
+            $row->Ingredient_ID => max(0, round($row->Quantity + $row->restocks - $row->waste, 3)),
         ]);
     }
 

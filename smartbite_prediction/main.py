@@ -62,4 +62,4 @@ def predict(request: PredictionRequest):
     rows = df[df["date"] == pd.Timestamp(request.target_date)].set_index("ingredient_id")
     predicted = predict_operations(model, rows, request.operations)
 
-    return PredictionResponse(predictions={i: None if pd.isna(q) else round(float(q), 2) for i, q in predicted.items()})
+    return PredictionResponse(predictions={i: None if pd.isna(q) else round(float(q), 3) for i, q in predicted.items()})

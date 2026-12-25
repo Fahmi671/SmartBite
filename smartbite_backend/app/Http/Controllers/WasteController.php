@@ -20,7 +20,7 @@ class WasteController extends Controller
     {
         $validated = $request->validate([
             'ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
-            'quantity' => 'required|numeric|gt:0|decimal:0,2',
+            'quantity' => 'required|numeric|gt:0|decimal:0,3',
             'reason' => 'required|in:'.implode(',', self::REASONS),
         ]);
 

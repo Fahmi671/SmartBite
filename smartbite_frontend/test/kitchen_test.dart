@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ingredients.first['wasteToday'], 1.5);
-    expect(find.text('Waste Today: 1.50 kg'), findsOneWidget);
+    expect(find.text('Waste Today: 1.500 kg'), findsOneWidget);
   }));
 
   testWidgets('Log Waste: a lost connection shows an error and allows retrying', (WidgetTester tester) {

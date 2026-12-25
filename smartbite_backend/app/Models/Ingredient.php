@@ -28,7 +28,7 @@ class Ingredient extends Model
     protected function casts(): array
     {
         return [
-            'MinimumTrigger' => 'decimal:2',
+            'MinimumTrigger' => 'decimal:3',
         ];
     }
 

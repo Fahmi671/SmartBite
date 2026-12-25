@@ -99,7 +99,7 @@ class StockController extends Controller
     {
         $validated = $request->validate([
             'ingredient_id' => 'required|exists:Ingredient,Ingredient_ID',
-            'quantity' => 'required|numeric|min:0.01|max:999999.99',
+            'quantity' => 'required|numeric|min:0.001|max:999999.99',
         ], ['quantity.max' => 'The quantity is too high.']);
 
         $this->createLog($validated['ingredient_id'], 'Restock', $validated['quantity']);
@@ -162,7 +162,7 @@ class StockController extends Controller
                 $restockQty = $restock[$ingredientId] ?? 0.0;
                 $wasteQty = (float) ($waste[$ingredientId] ?? 0.0);
 
-                $maxAllowed = round($openingQty + $restockQty - $wasteQty, 2);
+                $maxAllowed = round($openingQty + $restockQty - $wasteQty, 3);
                 if ($maxAllowed < 0) {
                     throw ValidationException::withMessages([
                         'entries' => "Logged waste exceeds opening plus restocks for {$ingredientId}. Check the stock entries before closing.",
@@ -175,7 +175,7 @@ class StockController extends Controller
                 }
 
                 // Used today = opening + restock - closing - waste.
-                $consumption[$ingredientId] = round($openingQty + $restockQty - $closing - $wasteQty, 2);
+                $consumption[$ingredientId] = round($openingQty + $restockQty - $closing - $wasteQty, 3);
                 $rows[] = [
                     'StockLog_ID' => null,
                     'Ingredient_ID' => $ingredientId,

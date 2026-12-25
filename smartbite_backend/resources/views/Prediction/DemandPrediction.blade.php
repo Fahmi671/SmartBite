@@ -319,7 +319,7 @@
             const body = byId('predictionTableBody');
             body.replaceChildren();
             for (const item of data.results) {
-                const amount = (quantity) => quantity.toFixed(2) + ' ' + item.Unit;
+                const amount = (quantity) => quantity.toFixed(3) + ' ' + item.Unit;
                 const row = body.insertRow();
                 const name = addCell(row, item.Ingredient);
                 if (item.RarelyUsed) addTag(name, 'Rarely used', 'tag-rare');

@@ -82,7 +82,7 @@ class PredictionTest(unittest.TestCase):
         rows = usage([5.0] * 19 + [6.5] + [999.0] * 3)
         # The average of 1 day ago (6.5), normal (101.5 / 20 = 5.075) and the last 7 days (36.5 / 7) is 5.596.
         # The usual Friday is 5.05: two Fridays of 5, pulled 4/6 of the way to normal. The mix is halfway.
-        self.assertEqual({"ING001": 5.32}, self.predict(START + timedelta(days=20), rows))
+        self.assertEqual({"ING001": 5.323}, self.predict(START + timedelta(days=20), rows))
 
     def test_seven_operations_use_the_calendar_of_each_date(self):
         class DoubleOnHolidays:

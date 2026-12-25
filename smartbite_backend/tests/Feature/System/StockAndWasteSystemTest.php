@@ -205,6 +205,22 @@ class StockAndWasteSystemTest extends SystemTestCase
             ->assertOk()->assertJsonPath('consumption.ING001', 0);
     }
 
+    public function test_stock_keeps_three_decimals(): void
+    {
+        $this->opening([['ingredient_id' => 'ING001', 'quantity' => 5.125]])->assertOk();
+        $this->restock('ING001', 0.001)->assertOk();
+        $this->waste('ING001', 0.0004)->assertUnprocessable();
+        $this->waste('ING001', 0.126)->assertCreated();
+        // 5.125 + 0.001 - 0.126 = 5.000 is the most that can be left.
+        $this->closing([['ingredient_id' => 'ING001', 'quantity' => 5.001]])->assertUnprocessable();
+        $used = $this->closing([['ingredient_id' => 'ING001', 'quantity' => 2.149]])->assertOk()->json('consumption.ING001');
+
+        $this->assertEqualsWithDelta(2.851, $used, 0.0001);
+        $this->assertSame(['0.001', '2.149', '5.125'], DB::table('StockHistoryLog')->where('LogDate', '2026-10-28')->where('Ingredient_ID', 'ING001')->orderBy('Quantity')->pluck('Quantity')->all());
+        $this->assertSame('0.126', DB::table('WasteLog')->value('QuantityWaste'));
+        $this->assertSame(2.149, \App\Support\IngredientStock::currentLevels('ING001')->get('ING001'));
+    }
+
     public function test_decimal_stock_balance_is_accepted(): void
     {
         $this->opening([['ingredient_id' => 'ING001', 'quantity' => 0.1]])->assertOk();

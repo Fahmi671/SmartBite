@@ -61,11 +61,11 @@ class DemandPredictionController extends Controller
             $id = $ingredient->Ingredient_ID;
             $days = $usage->get($id, collect());
             $xgboost = $predictions[$id] ?? null;
-            $predicted = round($xgboost ?? ($days->take(-7)->avg('quantity') ?? 0) * $operations, 2);
+            $predicted = round($xgboost ?? ($days->take(-7)->avg('quantity') ?? 0) * $operations, 3);
             $minimum = (float) $ingredient->MinimumTrigger;
             $stock = $levels->get($id);
             // Buy enough for the predicted usage and still have the minimum left over.
-            $buy = max(round($predicted + $minimum - ($stock ?? 0), 2), 0);
+            $buy = max(round($predicted + $minimum - ($stock ?? 0), 3), 0);
 
             return [
                 'Ingredient_ID' => $id,

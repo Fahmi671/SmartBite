@@ -89,7 +89,7 @@ final class TestDatabase
                 "Category_ID" varchar(10) NOT NULL,
                 "IngredientName" varchar(100) NOT NULL,
                 "UnitOfMeasure" varchar(20) NOT NULL,
-                "MinimumTrigger" numeric(10,2) NOT NULL,
+                "MinimumTrigger" numeric(10,3) NOT NULL,
                 PRIMARY KEY ("Ingredient_ID")
             )
             SQL,
@@ -179,7 +179,7 @@ final class TestDatabase
                 "LogDate" date NOT NULL,
                 "LogTime" time NOT NULL,
                 "LogType" varchar(20) NOT NULL,
-                "Quantity" numeric(10,2) NOT NULL,
+                "Quantity" numeric(10,3) NOT NULL,
                 PRIMARY KEY ("StockLog_ID")
             )
             SQL,
@@ -188,7 +188,7 @@ final class TestDatabase
                 "WasteLog_ID" varchar(15) NOT NULL,
                 "KitchenStaff_User_ID" varchar(4) NOT NULL,
                 "Ingredient_ID" varchar(10) NOT NULL,
-                "QuantityWaste" numeric(10,2) NOT NULL,
+                "QuantityWaste" numeric(10,3) NOT NULL,
                 "Reason" varchar(50) NOT NULL,
                 "LogDate" date NOT NULL,
                 PRIMARY KEY ("WasteLog_ID")
@@ -200,8 +200,8 @@ final class TestDatabase
                 "Ingredient_ID" varchar(10) NOT NULL,
                 "PredictionDate" date NOT NULL,
                 "TargetDate" date NOT NULL,
-                "PredictedQuantity" numeric(10,2) NOT NULL,
-                "RecommendedPurchaseAmount" numeric(10,2) NOT NULL,
+                "PredictedQuantity" numeric(10,3) NOT NULL,
+                "RecommendedPurchaseAmount" numeric(10,3) NOT NULL,
                 PRIMARY KEY ("Prediction_ID")
             )
             SQL,

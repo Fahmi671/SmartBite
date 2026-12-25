@@ -91,36 +91,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// Lets staff type the address of the PC again when it changes, without installing the app again.
-  Future<void> _editServerAddress() async {
-    var typed = ApiConfig.host;
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Server address'),
-        content: TextFormField(
-          initialValue: typed,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            hintText: '10.220.48.199',
-            helperText: 'The IPv4 Address of the PC',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (value) => typed = value,
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('SAVE')),
-        ],
-      ),
-    );
-    if (save != true) return;
-    await ApiConfig.save(typed);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Server address: ${ApiConfig.host}')));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -200,11 +170,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 )
                               : const Text('LOGIN', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _isLoading ? null : _editServerAddress,
-                        child: const Text('Server address'),
                       ),
                     ],
                   ),

@@ -2,39 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// The address of the backend.
 class ApiConfig {
   ApiConfig._();
 
-  // Used until staff save another address with "Server address" on the login screen.
-  static const _builtIn = String.fromEnvironment('API_HOST', defaultValue: 'http://10.220.48.199:8000');
-  static const _prefsKey = 'server_address';
-
-  static String host = _builtIn;
-  static String get baseUrl => '$host/api';
-
-  /// Reads the saved address. The kitchen printing service needs this too, because it runs on its own.
-  static Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    host = prefs.getString(_prefsKey) ?? _builtIn;
-  }
-
-  /// Saves the address typed by staff. Blank goes back to the built-in one.
-  static Future<void> save(String typed) async {
-    final address = typed.trim().replaceFirst(RegExp(r'/+$'), '');
-    final prefs = await SharedPreferences.getInstance();
-    if (address.isEmpty) {
-      await prefs.remove(_prefsKey);
-      host = _builtIn;
-      return;
-    }
-    // A PC address such as 10.220.48.199 is enough: the rest is added here.
-    host = address.contains('://') ? address : 'http://$address${address.contains(':') ? '' : ':8000'}';
-    await prefs.setString(_prefsKey, host);
-  }
+  // For testing with the backend on a PC: flutter run --dart-define=API_HOST=http://<PC address>:8000
+  static const host = String.fromEnvironment('API_HOST', defaultValue: 'https://smartbite.my');
+  static const baseUrl = '$host/api';
 }
 
 // Thrown by ApiClient.decode/decodeList on a non-2xx backend response.

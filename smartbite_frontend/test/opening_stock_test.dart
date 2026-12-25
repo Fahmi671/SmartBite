@@ -16,8 +16,8 @@ void main() {
       home: OpeningStockScreen(ingredients: [item('Ayam', 4, '2026-10-25'), item('New', null, null)]),
     ));
     String box(int i) => tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text;
-    expect(box(0), '4.00');
-    expect(find.text('Last closing: 4.00 (25 Oct)'), findsOneWidget);
+    expect(box(0), '4.000');
+    expect(find.text('Last closing: 4.000 (25 Oct)'), findsOneWidget);
     expect(box(1), '');
     expect(find.text('Never counted at closing'), findsOneWidget);
 
