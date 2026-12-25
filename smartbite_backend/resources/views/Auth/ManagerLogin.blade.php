@@ -21,8 +21,8 @@
 <body class="flex items-center justify-center min-h-screen">
     <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-200 w-full max-w-md">
         <div class="text-center mb-8">
-            <h1 class="text-4xl font-extrabold text-[#166534] mb-2 tracking-tight">SmartBite</h1>
-            <p class="text-gray-500 text-sm mt-1">Enter your User ID and Password</p>
+            <h1><img src="{{ asset('smartbite_logo.png') }}" alt="SmartBite POS System" width="260" class="mx-auto"></h1>
+            <p class="text-gray-500 text-sm mt-4">Enter your User ID and Password</p>
         </div>
 
         @if ($errors->any())
