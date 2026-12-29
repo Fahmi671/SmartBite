@@ -82,6 +82,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Closing Stock'));
       await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '5.000');
       await tester.enterText(find.byType(TextField), '8');
       await tester.tap(find.text('SAVE CLOSING STOCK'));
       await tester.pumpAndSettle();

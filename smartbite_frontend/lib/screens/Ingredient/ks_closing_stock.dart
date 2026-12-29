@@ -3,7 +3,8 @@ import 'package:smartbite_waiter/config/api.dart';
 import 'package:smartbite_waiter/theme/app_colors.dart';
 import 'package:smartbite_waiter/widgets/quantity.dart';
 
-/// Kitchen staff enter how much of each ingredient is left after closing.
+/// Kitchen staff check how much of each ingredient is left after closing.
+/// Every box starts from opening + restock - waste, so they only change what was used today.
 class ClosingStockScreen extends StatefulWidget {
   final List<Map<String, dynamic>> ingredients;
 
@@ -22,9 +23,10 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
   void initState() {
     super.initState();
     _controllers = widget.ingredients
-        .map((ingredient) => TextEditingController(
-              text: ingredient['closingQty'] == null ? '' : quantityText(ingredient['closingQty'] as num, ingredient['unit']),
-            ))
+        .map((ingredient) {
+          final quantity = (ingredient['closingQty'] ?? _available(ingredient)) as num?;
+          return TextEditingController(text: quantity == null ? '' : quantityText(quantity, ingredient['unit']));
+        })
         .toList();
     _errors = List<String?>.filled(widget.ingredients.length, null);
   }
@@ -37,6 +39,14 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
     super.dispose();
   }
 
+  /// Opening + restock - waste: what is left when nothing was used. Null when opening is not saved.
+  double? _available(Map<String, dynamic> ingredient) {
+    final opening = ingredient['openingQty'] as num?;
+    if (opening == null) return null;
+    final left = opening + (ingredient['restockToday'] as num) - (ingredient['wasteToday'] as num);
+    return double.parse(left.toStringAsFixed(3)) + 0.0; // + 0.0 turns -0.000 into 0.000
+  }
+
   /// Checks every quantity, saves them all together, then shows how much was used today.
   Future<void> _saveClosingStock() async {
     bool hasError = false;
@@ -44,16 +54,13 @@ class _ClosingStockScreenState extends State<ClosingStockScreen> {
 
     for (int i = 0; i < widget.ingredients.length; i++) {
       final ingredient = widget.ingredients[i];
-      final double? opening = (ingredient['openingQty'] as num?)?.toDouble();
-      if (opening == null) {
+      final maxClosing = _available(ingredient);
+      if (maxClosing == null) {
         _errors[i] = 'Save opening stock first';
         hasError = true;
         parsedValues.add(0);
         continue;
       }
-      final double restock = (ingredient['restockToday'] as num).toDouble();
-      final double waste = (ingredient['wasteToday'] as num).toDouble();
-      final maxClosing = double.parse((opening + restock - waste).toStringAsFixed(3));
       final value = double.tryParse(_controllers[i].text);
 
       if (value == null || !value.isFinite || value < 0 || value > maxClosing) {

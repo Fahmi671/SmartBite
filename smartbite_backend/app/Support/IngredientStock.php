@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 // All stock calculations: the current stock and the daily usage of each ingredient.
 class IngredientStock
 {
-    /** The working day a StockHistoryLog row belongs to. LogDate/LogTime keep the real clock time. Same rule in export_from_db.py. */
+    /** The working day a StockHistoryLog row belongs to. LogDate/LogTime keep the real clock time. */
     public const WORK_DATE = '(CASE WHEN "LogTime" < \'02:00:00\' THEN "LogDate" - 1 ELSE "LogDate" END)';
 
     // How an amount is shown: pcs are whole numbers, kg and L have 3 decimals.

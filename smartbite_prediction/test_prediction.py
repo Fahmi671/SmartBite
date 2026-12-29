@@ -61,55 +61,55 @@ class PredictionTest(unittest.TestCase):
         self.assertEqual([4, 1, 0], list(friday[features.FEATURES[:3]]))  # Friday, weekend
         self.assertNotIn("is_salary_day", rows.columns)
 
-    def test_days_ago_skip_closed_days_and_compare_with_normal(self):
+    def test_days_ago_skip_closed_days_and_use_the_zscore(self):
         rows = usage(range(1, 16))
         rows[-1]["date"] += timedelta(days=5)  # closed for 5 days before the last day
-        last = features.add_features(pd.DataFrame(rows)).iloc[-1]
-        self.assertEqual(7.5, last["normal_usage"])  # average of 1 to 14
-        self.assertAlmostEqual(14 / 7.5, last["usage_1_day_ago"])
-        self.assertAlmostEqual(8 / 7.5, last["usage_7_days_ago"])
-        self.assertAlmostEqual(1 / 7.5, last["usage_14_days_ago"])
+        last = features.add_features(pd.DataFrame(rows), before=rows[-1]["date"]).iloc[-1]
+        deviation = 17.5**0.5  # standard deviation of 1 to 14
+        self.assertEqual(7.5, last["average"])  # average of 1 to 14, without the last day
+        self.assertAlmostEqual(deviation, last["deviation"])
+        self.assertAlmostEqual((14 - 7.5) / deviation, last["usage_1_day_ago"])
+        self.assertAlmostEqual((8 - 7.5) / deviation, last["usage_7_days_ago"])
+        self.assertAlmostEqual((1 - 7.5) / deviation, last["usage_14_days_ago"])
+        self.assertAlmostEqual((11 - 7.5) / deviation, last["average_last_7_days"])  # average of 8 to 14
 
-    def test_usual_weekday(self):
-        # 4 weeks: 8 on Fridays and 1 on other days, so normal is 2. Friday 28 August is the last day.
-        rows = usage([8.0 if day % 7 == 6 else 1.0 for day in range(28)] + [float("nan")])
-        saturday = features.add_features(pd.DataFrame(rows)).tail(1)
-        self.assertEqual([0.75], list(features.usual_weekday(saturday) / 2))
-        friday = saturday.assign(day_of_week=4)
-        self.assertEqual([2.5], list(features.usual_weekday(friday) / 2))  # halfway between 8 / 2 and 1
+    def test_later_usage_does_not_change_the_zscore_of_earlier_days(self):
+        round_start = START + timedelta(days=20)
+        first, second = (
+            features.add_features(pd.DataFrame(usage(list(range(1, 21)) + later)), before=round_start).head(20)
+            for later in ([5.0] * 7, [999.0] * 7)
+        )
+        pd.testing.assert_frame_equal(first, second)
 
     def test_only_usage_before_the_target_date_is_used(self):
         rows = usage([5.0] * 19 + [6.5] + [999.0] * 3)
-        # The average of 1 day ago (6.5), normal (101.5 / 20 = 5.075) and the last 7 days (36.5 / 7) is 5.596.
-        # The usual Friday is 5.05: two Fridays of 5, pulled 4/6 of the way to normal. The mix is halfway.
-        self.assertEqual({"ING001": 5.323}, self.predict(START + timedelta(days=20), rows))
+        # The newest usage before the target date is 6.5. The 999s are on or after it.
+        self.assertEqual({"ING001": 6.5}, self.predict(START + timedelta(days=20), rows))
 
     def test_seven_operations_use_the_calendar_of_each_date(self):
-        class DoubleOnHolidays:
+        class MoreOnHolidays:
             def predict(self, rows):
-                return 1 + rows["is_public_holiday"].to_numpy()
+                return rows["is_public_holiday"].to_numpy()  # z-score 0 = the average, 1 = one deviation more
 
-        # 25 to 31 August: six normal days of 3, and the 31st is a holiday: (2 x 3 + 3 + 3) / 3 = 4.
-        # The usual weekday is always 3, so the holiday becomes (4 + 3) / 2 = 3.5.
-        with patch.object(main, "model", DoubleOnHolidays()):
-            self.assertEqual({"ING001": 21.5}, self.predict(date(2026, 8, 25), usage([3.0] * 24), operations=7))
+        # 25 to 31 August: the average is 3 and the deviation is 1. Six days of 3, and the 31st is a holiday: 3 + 1 = 4.
+        quantities = [3.0 - (23 / 24) ** 0.5, 3.0 + (23 / 24) ** 0.5] * 12
+        with patch.object(main, "model", MoreOnHolidays()):
+            self.assertEqual({"ING001": 22.0}, self.predict(date(2026, 8, 25), usage(quantities), operations=7))
 
     def test_ingredients_are_kept_apart(self):
         rows = usage([2.0] * 20) + usage([30.0] * 20, "ING002") + usage([0.0] * 20, "ING003") + usage([4.0] * 5, "ING004")
-        # Never used, or fewer than 14 working days: no comparison with normal is possible.
+        # Never used, or fewer than 14 working days: there is no prediction.
         expected = {"ING001": 2.0, "ING002": 30.0, "ING003": None, "ING004": None}
         self.assertEqual(expected, self.predict(START + timedelta(days=20), rows))
 
-    def test_error_and_mape(self):
+    def test_mape(self):
         tested = pd.DataFrame({
             "ingredient_id": ["ING001", "ING001", "ING001", "ING002", "ING003"],
             "quantity": [5.0, 10.0, 0.0, 1.0, 2.0],
-            "Mix": [6.0, 8.0, 3.0, 1.5, 4.0],
+            "XGBoost": [6.0, 8.0, 3.0, 1.5, 4.0],
         }).set_index("ingredient_id")
-        # ING001 missed 1 + 2 + 3 of 15 = 40%, ING002 0.5 of 1 = 50% and ING003 2 of 2 = 100%.
-        self.assertAlmostEqual(0.50, train_model.typical_error(tested, "Mix"))  # the middle
         # 1/5, 2/10, 0.5/1 and 2/2. The day with no usage is skipped.
-        self.assertAlmostEqual(1.90 / 4, train_model.mape(tested, "Mix"))
+        self.assertAlmostEqual(1.90 / 4, train_model.mape(tested, "XGBoost"))
 
     def test_untrained_model_is_refused(self):
         with patch.object(main, "model", None), self.assertRaises(HTTPException) as error:

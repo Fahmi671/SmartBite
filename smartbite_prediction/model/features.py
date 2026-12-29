@@ -1,6 +1,7 @@
-"""Step 2: prepare the data for XGBoost (weekday, holiday, recent usage).
+"""Step 1: prepare the data for XGBoost (weekday, holiday, recent usage).
 
 Training and prediction both use these functions, so XGBoost always sees the data prepared the same way.
+The usage is normalized with z-score = (usage - average) / standard deviation, for each ingredient.
 """
 
 import json
@@ -10,7 +11,6 @@ import urllib.request
 from contextlib import suppress
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 
@@ -19,17 +19,14 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 STATE = "Kelantan"
 WEEKEND = [4, 5]  # Friday and Saturday (Monday is 0)
 
-NORMAL_DAYS = 90  # normal usage = average of up to this many previous working days
 MIN_DAYS = 14  # working days needed before the features can be calculated
-WEEKDAY_CAUTION = 4  # with 4 earlier Fridays, "usual Friday" is half those Fridays and half the normal usage
-WEEKDAY_COLUMNS = [f"usual_weekday_{day}" for day in range(7)]  # 0 is Monday
 
 # What XGBoost looks at.
 FEATURES = [
     "day_of_week",
     "is_weekend",
     "is_public_holiday",
-    # Recent usage, compared with the ingredient's normal usage (1.0 = normal, 2.0 = double).
+    # Recent usage as a z-score (0 = the ingredient's average, above 0 = more than average).
     "usage_1_day_ago",
     "usage_7_days_ago",
     "usage_14_days_ago",
@@ -87,16 +84,8 @@ def add_calendar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def predict_usage(model, rows: pd.DataFrame) -> pd.Series:
-    """The mix: half is the average of XGBoost, the normal usage and the 7-day average. Half is the usual weekday."""
-    xgboost = model.predict(rows[FEATURES]).clip(min=0)
-    recent = (xgboost + 1 + rows["average_last_7_days"]) / 3 * rows["normal_usage"]  # 1 = the normal usage
-    return (recent + usual_weekday(rows)) / 2
-
-
-def usual_weekday(rows: pd.DataFrame) -> pd.Series:
-    """What is usually used on the weekday of each row's date."""
-    ratio = rows[WEEKDAY_COLUMNS].to_numpy()[np.arange(len(rows)), rows["day_of_week"]]
-    return ratio * rows["normal_usage"]
+    """XGBoost only: it predicts a z-score, which is changed back to kg, L or pcs."""
+    return (model.predict(rows[FEATURES]) * rows["deviation"] + rows["average"]).clip(lower=0)
 
 
 def predict_operations(model, rows: pd.DataFrame, operations: int) -> pd.Series:
@@ -108,11 +97,13 @@ def predict_operations(model, rows: pd.DataFrame, operations: int) -> pd.Series:
     return sum(predict_usage(model, add_calendar(day)) for day in days)
 
 
-def add_features(usage: pd.DataFrame) -> pd.DataFrame:
-    """Adds the FEATURES, WEEKDAY_COLUMNS and normal_usage to rows of ingredient_id, date and quantity.
+def add_features(usage: pd.DataFrame, before=None) -> pd.DataFrame:
+    """Adds the FEATURES, zscore, average and deviation to rows of ingredient_id, date and quantity.
 
-    "Days ago" means working days, so closed days are skipped. Every usage number comes only from
-    earlier rows. To prepare a day that has not happened yet, add it with an empty (NaN) quantity.
+    To prevent data leakage, the average and the standard deviation come only from the days before
+    the date in "before". Without it they come from every row, so give only usage that is already known.
+    "Days ago" means working days, so closed days are skipped.
+    To prepare a day that has not happened yet, add it with an empty (NaN) quantity.
     """
     df = usage.copy()
     df["date"] = pd.to_datetime(df["date"])
@@ -121,22 +112,16 @@ def add_features(usage: pd.DataFrame) -> pd.DataFrame:
 
     df = add_calendar(df)
 
-    quantity = df.groupby("ingredient_id")["quantity"]
+    known = df if before is None else df[df["date"] < pd.Timestamp(before)]
+    past = known.groupby("ingredient_id")["quantity"].agg(["count", "mean", "std"])
+    past = past[(past["count"] >= MIN_DAYS) & (past["mean"] > 0)]  # too few days or never used = no prediction
+    df["average"] = df["ingredient_id"].map(past["mean"])
+    df["deviation"] = df["ingredient_id"].map(past["std"].replace(0, 1))  # the same usage every day
+    df["zscore"] = (df["quantity"] - df["average"]) / df["deviation"]
 
-    def previous_average(days: int, minimum: int) -> pd.Series:
-        return quantity.transform(lambda q: q.shift(1).rolling(days, min_periods=minimum).mean())
-
-    df["normal_usage"] = previous_average(NORMAL_DAYS, MIN_DAYS)
-    normal = df["normal_usage"].where(df["normal_usage"] > 0)  # never used = no comparison possible
-    df["usage_1_day_ago"] = quantity.shift(1) / normal
-    df["usage_7_days_ago"] = quantity.shift(7) / normal
-    df["usage_14_days_ago"] = quantity.shift(14) / normal
-    df["average_last_7_days"] = previous_average(7, 7) / normal
-
-    # The middle usage of each weekday, pulled towards normal (1) while there are only a few of that weekday.
-    for day, column in enumerate(WEEKDAY_COLUMNS):
-        same_day = df["quantity"].where(df["day_of_week"] == day).groupby(df["ingredient_id"])
-        middle = same_day.transform(lambda q: q.shift(1).rolling(NORMAL_DAYS, min_periods=1).median())
-        count = same_day.transform(lambda q: q.shift(1).rolling(NORMAL_DAYS, min_periods=0).count())
-        df[column] = (1 + count / (count + WEEKDAY_CAUTION) * (middle / normal - 1)).where(count > 0, 1.0)
+    zscore = df.groupby("ingredient_id")["zscore"]
+    df["usage_1_day_ago"] = zscore.shift(1)
+    df["usage_7_days_ago"] = zscore.shift(7)
+    df["usage_14_days_ago"] = zscore.shift(14)
+    df["average_last_7_days"] = zscore.transform(lambda z: z.shift(1).rolling(7).mean())
     return df

@@ -25,6 +25,7 @@ void main() {
 
   testWidgets('Closing: pcs are whole numbers, kg has 3 decimals', (tester) async {
     await tester.pumpWidget(MaterialApp(home: ClosingStockScreen(ingredients: ingredients())));
+    expect([box(tester, 0), box(tester, 1)], ['85', '85.000']); // starts from 57 + 30 - 2
     expect(find.text('Opening 57 + Restock 30 − Waste 2 pcs'), findsOneWidget);
     expect(find.text('Opening 57.000 + Restock 30.000 − Waste 2.000 kg'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '20.5');
@@ -32,6 +33,14 @@ void main() {
     await tester.tap(find.text('SAVE CLOSING STOCK'));
     await tester.pump();
     expect(find.text('Enter a whole number'), findsOneWidget);
+  });
+
+  testWidgets('Closing: a saved count is kept, and all-wasted stock shows 0', (tester) async {
+    final items = ingredients();
+    items.first['closingQty'] = 40.0;
+    items.last.addAll({'openingQty': 0.7, 'restockToday': 0.1, 'wasteToday': 0.8});
+    await tester.pumpWidget(MaterialApp(home: ClosingStockScreen(ingredients: items)));
+    expect([box(tester, 0), box(tester, 1)], ['40', '0.000']);
   });
 
   testWidgets('Restock and waste refuse half pieces', (tester) async {
