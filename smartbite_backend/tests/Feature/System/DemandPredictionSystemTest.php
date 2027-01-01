@@ -106,6 +106,44 @@ class DemandPredictionSystemTest extends SystemTestCase
         $this->predict('2026-10-28', 3)->assertUnprocessable();
     }
 
+    public function test_seven_operations_separate_fresh_ingredients_and_also_show_the_next_operation(): void
+    {
+        DB::table('Category')->insert(['Category_ID' => 'CAT016', 'CategoryType' => 'Ingredient', 'CategoryName' => 'Bahan Mentah']);
+        DB::table('Ingredient')->where('Ingredient_ID', 'ING002')->update(['Category_ID' => 'CAT016']);
+        $ingredient = fn (string $id, string $category, string $name) => [
+            'Ingredient_ID' => $id, 'Category_ID' => $category, 'IngredientName' => $name, 'UnitOfMeasure' => 'pcs', 'MinimumTrigger' => 1,
+        ];
+        DB::table('Ingredient')->insert([
+            $ingredient('ING006', 'CAT016', 'Telur'), $ingredient('ING007', 'CAT016', 'Bawang Besar'), $ingredient('ING026', 'CAT002', 'Kuetiau'),
+        ]);
+        $this->history('ING001', '2026-07-20', '2026-10-27', fn () => 4);
+        $this->history('ING002', '2026-07-20', '2026-10-27', fn () => 4);
+        $this->history('ING006', '2026-10-26', '2026-10-27', fn () => 9.5); // too new for XGBoost
+        config(['services.fastapi.url' => 'http://prediction.test']);
+        Http::fake(['prediction.test/predict' => fn (Request $request) => Http::response([
+            'predictions' => $request['operations'] === 7 ? ['ING001' => 28, 'ING002' => 30] : ['ING002' => 4.5],
+        ])]);
+
+        $rows = collect($this->predict('2026-10-28', 7)->assertOk()->json('results'))->keyBy('Ingredient_ID');
+
+        $this->assertSame(['ING002', 'ING006', 'ING026'], $rows->where('BuyEveryDay', true)->keys()->sort()->values()->all());
+        $this->assertNull($rows['ING001']['NextOperationPurchaseAmount']);
+        $this->assertMoney(0.5, $rows['ING002']['NextOperationPurchaseAmount']); // 4.5 + minimum 2 - stock 6
+        $this->assertMoney(26, $rows['ING002']['RecommendedPurchaseAmount']); // 30 + minimum 2 - stock 6
+        $this->assertMoney(10, $rows['ING006']['NextOperationPurchaseAmount']); // average 9.5 + minimum 1 - stock 0.5
+        $this->assertMoney(67, $rows['ING006']['RecommendedPurchaseAmount']); // 7 x 9.5 + minimum 1 - stock 0.5
+
+        // Only the fresh ingredient is asked again, and only the 7-operation total is saved.
+        Http::assertSentCount(2);
+        Http::assertSent(fn (Request $request) => $request['operations'] === 1
+            && collect($request['usage'])->pluck('ingredient_id')->unique()->all() === ['ING002']);
+        $this->assertSame(1, DB::table('DemandPrediction')->where('Ingredient_ID', 'ING002')->count());
+        $this->assertDatabaseHas('DemandPrediction', ['Ingredient_ID' => 'ING002', 'PredictedQuantity' => 30]);
+
+        // The next operation alone stays one list.
+        $this->assertFalse(collect($this->predict('2026-10-28')->assertOk()->json('results'))->contains('BuyEveryDay', true));
+    }
+
     public function test_only_pieces_are_rounded_up_to_whole_numbers(): void
     {
         DB::table('Ingredient')->where('Ingredient_ID', 'ING002')->update(['UnitOfMeasure' => 'pcs', 'MinimumTrigger' => 5]);

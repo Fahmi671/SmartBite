@@ -23,6 +23,15 @@ class DemandPredictionController extends Controller
     // How many days ahead the manager can choose.
     private const MAX_DAYS_AHEAD = 14;
 
+    // Ingredients in these categories are fresh, so they are bought every day: Bahan Mentah, Sayur sayuran, Buah Buahan.
+    private const FRESH_CATEGORIES = ['CAT016', 'CAT017', 'CAT022'];
+
+    // Exceptions. These keep well although their category is fresh: Bawang Besar, Bawang Putih.
+    private const KEEPS_WELL = ['ING007', 'ING008'];
+
+    // Exceptions. These are fresh although their category keeps well: Kuetiau, Mee.
+    private const ALSO_FRESH = ['ING026', 'ING028'];
+
     // Shows the Demand Prediction page.
     public function index()
     {
@@ -32,7 +41,7 @@ class DemandPredictionController extends Controller
         ]);
     }
 
-    // Predicts the next operation, or the total of the next 7, for every ingredient. Uses only the usage before it.
+    // Predicts the next operation or the total of the next 7, for every ingredient. Uses only the usage before it.
     public function generate(Request $request)
     {
         $validated = $request->validate([
@@ -55,17 +64,31 @@ class DemandPredictionController extends Controller
         if ($predictions === null) {
             return response()->json(['message' => 'API Connection Failed'], 503);
         }
+
+        // With 7 operations, the fresh ingredients also show how much to buy for only the next operation.
+        $fresh = $operations === 1 ? collect() : $ingredients->filter(fn ($ingredient) => $this->isFresh($ingredient))->pluck('Ingredient_ID');
+        $establishedFresh = $established->only($fresh);
+        $nextPredictions = $establishedFresh->isEmpty() ? [] : $this->askXgboost($targetDate, 1, $establishedFresh->flatten(1));
+        if ($nextPredictions === null) {
+            return response()->json(['message' => 'API Connection Failed'], 503);
+        }
         $levels = IngredientStock::currentLevels();
 
-        $results = $ingredients->map(function ($ingredient) use ($usage, $established, $predictions, $levels, $operations) {
+        $results = $ingredients->map(function ($ingredient) use ($usage, $established, $predictions, $fresh, $nextPredictions, $levels, $operations) {
             $id = $ingredient->Ingredient_ID;
             $days = $usage->get($id, collect());
             $xgboost = $predictions[$id] ?? null;
-            $predicted = round($xgboost ?? ($days->take(-7)->avg('quantity') ?? 0) * $operations, 3);
+            $average = $days->take(-7)->avg('quantity') ?? 0;
+            $predicted = round($xgboost ?? $average * $operations, 3);
             $minimum = (float) $ingredient->MinimumTrigger;
             $stock = $levels->get($id);
             // Buy enough for the predicted usage and still have the minimum left over.
-            $buy = max(round($predicted + $minimum - ($stock ?? 0), 3), 0);
+            $amountToBuy = function (float $predicted) use ($minimum, $stock, $ingredient) {
+                $buy = max(round($predicted + $minimum - ($stock ?? 0), 3), 0);
+
+                return $ingredient->UnitOfMeasure === 'pcs' ? ceil($buy) : $buy; // only whole pieces can be bought
+            };
+            $buyEveryDay = $fresh->contains($id);
 
             return [
                 'Ingredient_ID' => $id,
@@ -74,7 +97,9 @@ class DemandPredictionController extends Controller
                 'PredictedQuantity' => $predicted,
                 'MinimumTrigger' => $minimum,
                 'CurrentStock' => $stock,
-                'RecommendedPurchaseAmount' => $ingredient->UnitOfMeasure === 'pcs' ? ceil($buy) : $buy, // only whole pieces can be bought
+                'RecommendedPurchaseAmount' => $amountToBuy($predicted),
+                'BuyEveryDay' => $buyEveryDay,
+                'NextOperationPurchaseAmount' => $buyEveryDay ? $amountToBuy(round($nextPredictions[$id] ?? $average, 3)) : null,
                 'UsedAverage' => $xgboost === null,
                 'RarelyUsed' => $established->has($id) && $this->isRarelyUsed($days),
             ];
@@ -89,6 +114,15 @@ class DemandPredictionController extends Controller
             'dataUpTo' => $usage->flatten(1)->max('date'),
             'results' => $results,
         ]);
+    }
+
+    // True when the ingredient does not keep for 7 operations.
+    private function isFresh(Ingredient $ingredient): bool
+    {
+        $id = $ingredient->Ingredient_ID;
+
+        return in_array($id, self::ALSO_FRESH, true)
+            || (in_array($ingredient->Category_ID, self::FRESH_CATEGORIES, true) && ! in_array($id, self::KEEPS_WELL, true));
     }
 
     // The next operation to prepare for: today, or the day after once today's closing is saved.

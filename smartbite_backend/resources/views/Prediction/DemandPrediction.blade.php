@@ -212,6 +212,17 @@
             background: #eef3e8;
             font-size: .85rem;
         }
+        .section-title {
+            margin: 24px 0 4px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--green-800);
+        }
+        .section-note {
+            margin-bottom: 12px;
+            font-size: .85rem;
+            color: var(--text-muted);
+        }
         .tag {
             display: inline-block;
             margin-left: 6px;
@@ -267,8 +278,11 @@
 
                 <div id="predictionResult" hidden>
                     <p id="summary" class="summary"></p>
-                    <p id="freshNotice" class="notice" hidden>This is the total for 7 operations. Buy it for items that keep well. For fresh items, use "Next operation".</p>
                     <p id="averageNotice" class="notice" hidden>Ingredients marked "7-day average" do not have 3 months of data yet, so XGBoost is not used for them.</p>
+                    <div id="keepsWellHeading" hidden>
+                        <h4 class="section-title">Buy for 7 operations</h4>
+                        <p class="section-note">These ingredients keep well, so you can buy them once for the next 7 operations.</p>
+                    </div>
                     <div style="border: 1px solid var(--border-light); border-radius: 12px; overflow-x: auto;">
                         <table class="data-table">
                             <thead style="background-color: #f1f5ec;">
@@ -282,6 +296,24 @@
                             </thead>
                             <tbody id="predictionTableBody"></tbody>
                         </table>
+                    </div>
+                    <div id="everyDaySection" hidden>
+                        <h4 class="section-title">Buy every day</h4>
+                        <p class="section-note">These ingredients are fresh, so buy them for the next operation only. You can still buy for all 7 operations if you want.</p>
+                        <div style="border: 1px solid var(--border-light); border-radius: 12px; overflow-x: auto;">
+                            <table class="data-table">
+                                <thead style="background-color: #f1f5ec;">
+                                    <tr>
+                                        <th>Ingredient</th>
+                                        <th class="number">Minimum</th>
+                                        <th class="number">Current Stock</th>
+                                        <th class="number">Buy for Next Operation</th>
+                                        <th class="number">Or Buy for 7 Operations</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="everyDayTableBody"></tbody>
+                            </table>
+                        </div>
                     </div>
                     <p class="summary" style="margin: 16px 0 0;"><strong>Buy</strong> = predicted + minimum − current stock. Items in pcs are rounded up.</p>
                 </div>
@@ -316,20 +348,21 @@
         }
 
         function showResults(data) {
-            const body = byId('predictionTableBody');
-            body.replaceChildren();
+            byId('predictionTableBody').replaceChildren();
+            byId('everyDayTableBody').replaceChildren();
             for (const item of data.results) {
                 // Pcs are whole numbers. A predicted half piece is rounded up, because it cannot be bought.
                 const amount = (quantity) => (item.Unit === 'pcs' ? Math.ceil(quantity) : quantity.toFixed(3)) + ' ' + item.Unit;
-                const row = body.insertRow();
+                const addBuyCell = (buy, highlight = true) => addCell(row, (buy > 0 ? '+' : '') + amount(buy), 'number' + (buy > 0 && highlight ? ' highlight-text' : ''));
+                const row = byId(item.BuyEveryDay ? 'everyDayTableBody' : 'predictionTableBody').insertRow();
                 const name = addCell(row, item.Ingredient);
                 if (item.RarelyUsed) addTag(name, 'Rarely used', 'tag-rare');
                 if (item.UsedAverage) addTag(name, '7-day average', 'tag-average');
-                addCell(row, amount(item.PredictedQuantity), 'number');
+                if (!item.BuyEveryDay) addCell(row, amount(item.PredictedQuantity), 'number');
                 addCell(row, amount(item.MinimumTrigger), 'number');
                 addCell(row, item.CurrentStock === null ? 'No count (0 assumed)' : amount(item.CurrentStock), 'number');
-                const buy = item.RecommendedPurchaseAmount;
-                addCell(row, (buy > 0 ? '+' : '') + (item.Unit === 'pcs' ? buy + ' pcs' : amount(buy)), 'number' + (buy > 0 ? ' highlight-text' : ''));
+                if (item.BuyEveryDay) addBuyCell(item.NextOperationPurchaseAmount);
+                addBuyCell(item.RecommendedPurchaseAmount, !item.BuyEveryDay);
             }
 
             let summary = (data.operations === 1 ? 'Prediction for ' : 'Total for the next ' + data.operations + ' operations, from ') + readableDate(data.targetDate) + '. ';
@@ -337,7 +370,8 @@
             const daysOld = (new Date(data.targetDate) - new Date(data.dataUpTo)) / 86400000;
             if (data.dataUpTo && daysOld > 7) summary += ' This data is old. Enter new stock counts for a better result.';
             byId('summary').textContent = summary;
-            byId('freshNotice').hidden = data.operations === 1;
+            byId('keepsWellHeading').hidden = data.operations === 1;
+            byId('everyDaySection').hidden = data.operations === 1;
             byId('averageNotice').hidden = !data.results.some((item) => item.UsedAverage);
             byId('message').hidden = true;
             byId('predictionResult').hidden = false;
