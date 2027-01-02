@@ -26,7 +26,7 @@ SmartBite brings ordering, payment, stock, waste and reporting into one system. 
 - Record opening stock, restocks and closing stock, and log wasted ingredients
 - Mark menu items as available or unavailable
 
-**Manager (web dashboard)**
+**Manager (web app)**
 - Manage menu items, categories, modifiers, ingredients, staff accounts and the payment QR code
 - **Sales and waste analytics:** gross sales, top-selling items, sales by payment type, dine-in and takeaway trends, order history, and daily, weekly or monthly waste
 - **Demand prediction:** predicted ingredient use with recommended purchase quantities
